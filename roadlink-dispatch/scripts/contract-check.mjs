@@ -67,7 +67,8 @@ assert.ok(String(mine.reporter_phone).replace(/\D/g, '').endsWith('775550199'.sl
 ok('list items carry every field the cards and panel render, including the caller phone');
 
 // --- a scene photo, fetched with the token
-const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+// A real (8x8) JPEG: the server decodes and re-encodes every upload to strip location metadata.
+const jpeg = Buffer.from('/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwC9AQ8uf//Z', 'base64');
 const form = new FormData(); form.append('photo', new Blob([jpeg], { type: 'image/jpeg' }), 'photo.jpg');
 assert.equal((await fetch(`${BASE}/api/v1/incidents/${created.id}/photo`, { method: 'POST', body: form })).status, 201);
 const blob = await api.photo(created.id);
