@@ -31,7 +31,7 @@ class IncidentMap extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.zero,
         child: FlutterMap(
           options: MapOptions(
             initialCenter: points.first,
@@ -56,12 +56,8 @@ class IncidentMap extends StatelessWidget {
                     width: 26,
                     height: 26,
                     child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF4C8DFF),
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: const [BoxShadow(color: Color(0xFF4C8DFF), blurRadius: 12)],
-                      ),
+                      // You are here: a cobalt square in a pale frame, the live colour.
+                      decoration: BoxDecoration(color: AppColors.live, border: Border.all(color: AppColors.textPrimary, width: 3)),
                     ),
                   ),
               ],

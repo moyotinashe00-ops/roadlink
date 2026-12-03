@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:roadlink_shared/roadlink_shared.dart';
 
 import 'police_home.dart';
@@ -39,9 +38,9 @@ class _NoLongerAssigned extends StatelessWidget {
                 const Icon(Icons.check_circle_outline, size: 56, color: AppColors.safe),
                 const SizedBox(height: 16),
                 Text('This incident is closed or no longer assigned to your unit.',
-                    textAlign: TextAlign.center, style: GoogleFonts.ibmPlexSans(fontSize: 16)),
+                    textAlign: TextAlign.center, style: RoadLinkFonts.body(fontSize: 16)),
                 const SizedBox(height: 20),
-                ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('BACK')),
+                ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
               ],
             ),
           ),
@@ -79,7 +78,7 @@ class _IncidentView extends StatelessWidget {
     final ok = await runGuarded(context, () async => to = await c.policeDecline(id, reason));
     if (ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(to == null ? 'Declined. No other unit available — dispatch has been told.' : 'Declined. Passed to $to.')),
+        SnackBar(content: Text(to == null ? 'Declined. No other unit is available, and dispatch has been told.' : 'Declined. Passed to $to.')),
       );
       Navigator.of(context).pop();
     }
@@ -94,8 +93,8 @@ class _IncidentView extends StatelessWidget {
         title: const Text('Police case number'),
         content: TextField(controller: ctl, autofocus: true, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'e.g. CR 123/26')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('SAVE')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('Save')),
         ],
       ),
     );
@@ -115,7 +114,6 @@ class _IncidentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
     final busy = c.busy;
     final canUpdate = state == 'accepted' || state == 'onScene' || state == 'cleared';
 
@@ -132,7 +130,7 @@ class _IncidentView extends StatelessWidget {
               LiveIncidentMap(controller: c, pins: [Pins.scene(incident.lat, incident.lng)], userAgentPackage: 'zw.co.roadlink.police'),
               const SizedBox(height: 14),
               if (incident.isApproximate)
-                _Note('Location is approximate (reported by USSD from "${incident.locationLabel ?? 'an area'}"). Confirm the exact spot with dispatch.', AppColors.amber),
+                _Note('Location is approximate (reported by phone from "${incident.locationLabel ?? 'an area'}"). Confirm the exact spot with dispatch.', AppColors.amber),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -141,10 +139,10 @@ class _IncidentView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              if (incident.description.isNotEmpty) Text(incident.description, style: GoogleFonts.ibmPlexSans(color: AppColors.textPrimary)),
+              if (incident.description.isNotEmpty) Text(incident.description, style: RoadLinkFonts.body(color: AppColors.textPrimary)),
               if (incident.hazardNotes != null) _Note('Hazard: ${incident.hazardNotes}', AppColors.amber),
               const SizedBox(height: 10),
-              _ResponseLine(Icons.local_police_rounded, 'Police', policeStateLabel(state), accent),
+              _ResponseLine(Icons.local_police_rounded, 'Police', policeStateLabel(state), AppColors.live),
               if (incident.ambulance != null)
                 _ResponseLine(Icons.emergency_rounded, 'Ambulance ${incident.ambulance!.plate}', _ambLabel(incident.ambulance!.state), AppColors.alert),
               if (incident.hospital != null)
@@ -153,14 +151,14 @@ class _IncidentView extends StatelessWidget {
               const SizedBox(height: 16),
               // Once the scene is cleared there is nowhere left to go, so the button is hidden.
               if (state != 'cleared') ...[
-                NavigateButton(label: 'NAVIGATE TO SCENE', lat: incident.lat, lng: incident.lng),
+                NavigateButton(label: 'Navigate to the scene', lat: incident.lat, lng: incident.lng),
                 const SizedBox(height: 10),
               ],
               // The officer follows the casualty: the hospital shown above is the one dispatch chose, kept live if
               // dispatch changes it, and it stays available after the scene is cleared (a statement is taken there).
               if (incident.hospital != null && incident.hospital!.hasLocation) ...[
                 NavigateButton(
-                  label: 'NAVIGATE TO ${incident.hospital!.name.toUpperCase()}',
+                  label: 'Navigate to ${incident.hospital!.name}',
                   lat: incident.hospital!.lat!,
                   lng: incident.hospital!.lng!,
                 ),
@@ -169,27 +167,27 @@ class _IncidentView extends StatelessWidget {
 
               // ---- state-driven actions ------------------------------------
               if (state == 'notified') ...[
-                _Primary('ACCEPT INCIDENT', Icons.check, busy ? null : () => runGuarded(context, () => c.policeAccept(id))),
+                _Primary('Accept incident', Icons.check, busy ? null : () => runGuarded(context, () => c.policeAccept(id))),
                 const SizedBox(height: 10),
-                TextButton(onPressed: busy ? null : () => _decline(context), child: const Text('CAN\'T ATTEND — PASS TO NEXT UNIT')),
+                TextButton(onPressed: busy ? null : () => _decline(context), child: const Text('Can\'t attend: pass to the next unit')),
               ],
-              if (state == 'accepted') _Primary('I\'M ON SCENE', Icons.place, busy ? null : () => runGuarded(context, () => c.policeOnScene(id))),
+              if (state == 'accepted') _Primary('I\'m on scene', Icons.place, busy ? null : () => runGuarded(context, () => c.policeOnScene(id))),
               if (state == 'onScene') ...[
-                _Primary('SCENE CLEARED', Icons.verified, busy ? null : () => runGuarded(context, () => c.policeClear(id))),
+                _Primary('Scene cleared', Icons.verified, busy ? null : () => runGuarded(context, () => c.policeClear(id))),
               ],
               if (canUpdate) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => _sceneUpdate(context),
                   icon: const Icon(Icons.edit_note),
-                  label: const Text('UPDATE SCENE DETAILS'),
+                  label: const Text('Update scene details'),
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => _caseNumber(context),
                   icon: const Icon(Icons.folder_open),
-                  label: Text(incident.caseReference == null ? 'RECORD CASE NUMBER' : 'EDIT CASE NUMBER'),
+                  label: Text(incident.caseReference == null ? 'Record case number' : 'Edit case number'),
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                 ),
               ],
@@ -241,8 +239,16 @@ class _Note extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(top: 10, bottom: 4),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), border: Border.all(color: color.withValues(alpha: 0.6)), borderRadius: BorderRadius.circular(10)),
-      child: Text(text, style: GoogleFonts.ibmPlexSans(fontSize: 13, color: color)),
+      // A sign: amber and red callouts are solid fills under dark text; any other colour frames pale text.
+      decoration: BoxDecoration(
+        color: color == AppColors.amber || color == AppColors.alert ? color : AppColors.surface,
+        border: Border.all(color: color, width: 2),
+      ),
+      child: Text(text,
+          style: RoadLinkFonts.body(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: color == AppColors.amber || color == AppColors.alert ? AppColors.ink : AppColors.textPrimary)),
     );
   }
 }
@@ -262,8 +268,8 @@ class _ResponseLine extends StatelessWidget {
         children: [
           Icon(icon, size: 20, color: color),
           const SizedBox(width: 10),
-          Expanded(child: Text(who, style: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600))),
-          Text(what, style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted, fontSize: 13)),
+          Expanded(child: Text(who, style: RoadLinkFonts.body(fontWeight: FontWeight.w600))),
+          Text(what, style: RoadLinkFonts.body(color: AppColors.textMuted, fontSize: 13)),
         ],
       ),
     );
@@ -314,7 +320,7 @@ class _SceneSheetState extends State<_SceneSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('SCENE DETAILS', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
+          Text('Scene details', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -343,7 +349,7 @@ class _SceneSheetState extends State<_SceneSheet> {
           const SizedBox(height: 14),
           TextField(controller: _hazard, maxLines: 2, maxLength: 500, decoration: const InputDecoration(hintText: 'Hazards: fuel spill, lane blocked, power line down…')),
           const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: ElevatedButton(onPressed: widget.controller.busy ? null : _save, child: const Padding(padding: EdgeInsets.all(14), child: Text('SAVE & NOTIFY DISPATCH')))),
+          SizedBox(width: double.infinity, child: ElevatedButton(onPressed: widget.controller.busy ? null : _save, child: const Padding(padding: EdgeInsets.all(14), child: Text('Save and tell dispatch')))),
         ],
       ),
     );

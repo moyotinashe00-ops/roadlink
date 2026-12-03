@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:roadlink_shared/roadlink_shared.dart';
 
 import 'ambulance_job_screen.dart';
@@ -84,7 +83,7 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('AMBULANCE'),
+            title: const Text('Ambulance'),
             actions: [
               IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: c.refresh),
               IconButton(tooltip: 'Sign out', icon: const Icon(Icons.logout), onPressed: () => c.signOut()),
@@ -111,7 +110,7 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
                     for (final j in current) _JobCard(incident: j, onTap: () => _open(j.id)),
                     if (handedOver.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      Text('HANDED OVER — AWAITING HOSPITAL',
+                      Text('Handed over: waiting for the hospital',
                           style: RoadLinkFonts.display(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 2, color: AppColors.textMuted)),
                       const SizedBox(height: 8),
                       for (final j in handedOver)
@@ -140,26 +139,24 @@ class _Standby extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 22),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        gradient: RadialGradient(colors: [accent.withValues(alpha: 0.14), Colors.transparent], radius: 1.1),
+        borderRadius: BorderRadius.zero,
+        border: Border.all(color: available ? AppColors.live : AppColors.border, width: 2),
       ),
       child: Column(
         children: [
-          Icon(Icons.radar, size: 58, color: available ? accent : AppColors.textMuted),
+          Icon(Icons.radar, size: 58, color: available ? AppColors.live : AppColors.textMuted),
           const SizedBox(height: 14),
-          Text(available ? 'STANDING BY' : 'OFF DUTY', style: RoadLinkFonts.display(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 3)),
+          Text(available ? 'Standing by' : 'Off duty', style: RoadLinkFonts.display(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 3)),
           const SizedBox(height: 8),
           Text(
             available
                 ? 'Dispatch can see your position. A new job will alert you here.'
                 : 'Switch on "Available" to appear in dispatch recommendations.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted),
+            style: RoadLinkFonts.body(color: AppColors.textMuted),
           ),
         ],
       ),
@@ -174,7 +171,6 @@ class _JobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -182,9 +178,8 @@ class _JobCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent, width: 2),
-          boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.3), blurRadius: 18)],
+          borderRadius: BorderRadius.zero,
+          border: Border.all(color: AppColors.live, width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,7 +187,7 @@ class _JobCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('ACTIVE JOB', style: RoadLinkFonts.display(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 2, color: accent)),
+                Text('Active job', style: RoadLinkFonts.display(fontSize: 14, color: AppColors.live)),
                 SeverityBadge(incident.severity),
               ],
             ),
@@ -201,10 +196,10 @@ class _JobCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${incident.patients} patient${incident.patients == 1 ? '' : 's'} · ${jobStateLabel(incident.ambulance?.state)}',
-              style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted),
+              style: RoadLinkFonts.body(color: AppColors.textMuted),
             ),
             const SizedBox(height: 10),
-            Text('OPEN JOB  →', style: RoadLinkFonts.display(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2)),
+            Text('Open job', style: RoadLinkFonts.display(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2)),
           ],
         ),
       ),
@@ -220,8 +215,8 @@ class _NewJobDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.alert, width: 2)),
-      title: Text('NEW EMERGENCY JOB', style: RoadLinkFonts.display(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.alert, letterSpacing: 1.4)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: const BorderSide(color: AppColors.alert, width: 2)),
+      title: Text('New emergency job', style: RoadLinkFonts.display(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.alert, letterSpacing: 1.4)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,14 +233,14 @@ class _NewJobDialog extends StatelessWidget {
           ]),
           if (incident.description.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(incident.description, style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted)),
+            Text(incident.description, style: RoadLinkFonts.body(color: AppColors.textMuted)),
           ],
         ],
       ),
       actions: [
         ElevatedButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Text('VIEW JOB')),
+          child: const Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Text('View job')),
         ),
       ],
     );

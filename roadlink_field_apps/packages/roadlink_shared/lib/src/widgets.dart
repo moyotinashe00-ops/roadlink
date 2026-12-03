@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api_client.dart';
@@ -23,47 +22,13 @@ Future<bool> runGuarded(BuildContext context, Future<void> Function() action) as
 String fmtClock(DateTime? t) =>
     t == null ? '—' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Dark HUD backdrop: two glow blobs + scanlines, never a flat colour.
+/// The screen's paper: one flat Wayfind night colour. No glow, gradient or texture; depth comes from borders.
 class HudBackground extends StatelessWidget {
   final Widget child;
   const HudBackground({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Stack(
-      children: [
-        const Positioned.fill(child: ColoredBox(color: AppColors.bg)),
-        Positioned(top: -90, right: -70, child: _blob(accent.withValues(alpha: 0.18), 240)),
-        Positioned(bottom: -120, left: -90, child: _blob(AppColors.amber.withValues(alpha: 0.09), 280)),
-        Positioned.fill(child: CustomPaint(painter: _Scanlines())),
-        child,
-      ],
-    );
-  }
-
-  static Widget _blob(Color c, double size) => IgnorePointer(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [c, c.withValues(alpha: 0)])),
-        ),
-      );
-}
-
-class _Scanlines extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = Colors.white.withValues(alpha: 0.025)
-      ..strokeWidth = 1;
-    for (double y = 0; y < size.height; y += 4) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
+  Widget build(BuildContext context) => ColoredBox(color: AppColors.bg, child: child);
 }
 
 class SeverityBadge extends StatelessWidget {
@@ -72,18 +37,18 @@ class SeverityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = severity.color;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.16),
-        border: Border.all(color: c),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        severity.label.toUpperCase(),
-        style: RoadLinkFonts.display(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: c),
-      ),
+    // The triage colour as a small square beside the word, the way a metro shows its line colour.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: severity.color, border: Border.all(color: AppColors.textPrimary, width: 2)),
+        ),
+        const SizedBox(width: 8),
+        Text(severity.label, style: RoadLinkFonts.display(fontSize: 14, color: AppColors.textPrimary)),
+      ],
     );
   }
 }
@@ -98,7 +63,7 @@ class LiveBanner extends StatelessWidget {
     final c = controller;
     final gpsProblem = c.location?.problem.value;
     final msgs = <(String, Color)>[];
-    if (c.live == LiveStatus.offline) msgs.add(('Connection lost — refreshing every 15 s', AppColors.amber));
+    if (c.live == LiveStatus.offline) msgs.add(('Connection lost, refreshing every 15 s', AppColors.amber));
     if (c.lastError != null && c.live != LiveStatus.offline) msgs.add((c.lastError!, AppColors.alert));
     if (gpsProblem != null) msgs.add((gpsProblem, AppColors.amber));
     if (msgs.isEmpty) return const SizedBox.shrink();
@@ -108,12 +73,9 @@ class LiveBanner extends StatelessWidget {
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(
-                  color: m.$2.withValues(alpha: 0.12),
-                  border: Border.all(color: m.$2.withValues(alpha: 0.6)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(m.$1, style: GoogleFonts.ibmPlexSans(fontSize: 13, color: m.$2)),
+                // A problem is a solid amber (or red) bar under dark text, like a late row on the board.
+                color: m.$2,
+                child: Text(m.$1, style: RoadLinkFonts.body(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.ink)),
               ))
           .toList(),
     );
@@ -135,20 +97,20 @@ class DutyToggle extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: available ? AppColors.safe.withValues(alpha: 0.6) : AppColors.border),
       ),
       child: Row(
         children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+          Container(width: 12, height: 12, color: color),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: RoadLinkFonts.display(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                Text(available ? 'Available for dispatch' : 'Not available — dispatch will skip you',
-                    style: GoogleFonts.ibmPlexSans(fontSize: 12, color: color)),
+                Text(available ? 'Available for dispatch' : 'Not available: dispatch will skip you',
+                    style: RoadLinkFonts.body(fontSize: 12, color: color)),
               ],
             ),
           ),
@@ -170,7 +132,7 @@ class FactTile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: GoogleFonts.ibmPlexSans(fontSize: 10, letterSpacing: 1.6, color: AppColors.textMuted)),
+        Text(label, style: RoadLinkFonts.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted)),
         const SizedBox(height: 2),
         Text(value, style: RoadLinkFonts.display(fontSize: 20, fontWeight: FontWeight.w700, color: valueColor ?? AppColors.textPrimary)),
       ],
@@ -229,12 +191,12 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
           builder: (context, _) => Container(
             height: 76,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.zero,
               border: Border.all(color: enabled ? color : AppColors.border, width: 2),
               color: AppColors.surface,
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.zero,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -250,7 +212,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
                           style: RoadLinkFonts.display(
                               fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: enabled ? Colors.white : AppColors.textMuted)),
                       if (enabled)
-                        Text('HOLD TO CONFIRM', style: GoogleFonts.ibmPlexSans(fontSize: 10, letterSpacing: 2, color: AppColors.textMuted)),
+                        Text('Hold to confirm', style: RoadLinkFonts.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted)),
                     ],
                   ),
                 ],
@@ -314,8 +276,8 @@ const _eventLabels = <String, String>{
   'hospital_acknowledged': 'Hospital acknowledged',
   'patient_admitted': 'Patient admitted',
   'incident_closed_completed': 'Closed',
-  'incident_closed_false_alarm': 'Closed — false alarm',
-  'incident_closed_cancelled': 'Closed — cancelled',
+  'incident_closed_false_alarm': 'Closed: false alarm',
+  'incident_closed_cancelled': 'Closed: cancelled',
 };
 
 Future<void> showTimelineSheet(BuildContext context, RoadLinkApi api, Incident incident) {
@@ -340,7 +302,7 @@ Future<void> showTimelineSheet(BuildContext context, RoadLinkApi api, Incident i
               children: snap.data!
                   .map((e) => ListTile(
                         dense: true,
-                        leading: Text(fmtClock(e.at), style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted)),
+                        leading: Text(fmtClock(e.at), style: RoadLinkFonts.body(color: AppColors.textMuted)),
                         title: Text(_eventLabels[e.event] ?? e.event),
                         subtitle: Text('${e.actor}${e.note == null ? '' : ' · ${e.note}'}', style: const TextStyle(color: AppColors.textMuted)),
                       ))
@@ -353,7 +315,7 @@ Future<void> showTimelineSheet(BuildContext context, RoadLinkApi api, Incident i
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text('TIMELINE · ${incident.referenceNumber}', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
+                child: Text('Timeline for ${incident.referenceNumber}', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
               ),
               body,
             ],

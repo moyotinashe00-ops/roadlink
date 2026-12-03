@@ -20,7 +20,7 @@ extension SeverityX on Severity {
         Severity.minor => AppColors.safe,
         Severity.serious => AppColors.amber,
         Severity.critical => AppColors.alert,
-        Severity.fatal => const Color(0xFF6B1F0E),
+        Severity.fatal => AppColors.textPrimary, // the bone tag: pale on the night paper
       };
 
   IconData get icon => switch (this) {

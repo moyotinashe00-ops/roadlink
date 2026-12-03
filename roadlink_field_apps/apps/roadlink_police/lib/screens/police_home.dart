@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:roadlink_shared/roadlink_shared.dart';
 
 import 'police_incident_screen.dart';
 
 String policeStateLabel(String? s) => switch (s) {
-      'notified' => 'ALERTED — respond now',
-      'accepted' => 'Accepted — en route',
+      'notified' => 'Alerted: respond now',
+      'accepted' => 'Accepted, en route',
       'onScene' => 'On scene',
       'cleared' => 'Scene cleared',
       _ => 'Not assigned',
@@ -106,7 +105,7 @@ class _PoliceHomeState extends State<PoliceHome> {
     final ok = await runGuarded(context, () async => to = await c.policeDecline(inc.id, reason));
     if (ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(to == null ? 'Declined. No other unit was available — dispatch has been told.' : 'Declined. Passed to $to.')),
+        SnackBar(content: Text(to == null ? 'Declined. No other unit was available, and dispatch has been told.' : 'Declined. Passed to $to.')),
       );
     }
   }
@@ -123,7 +122,7 @@ class _PoliceHomeState extends State<PoliceHome> {
         final items = c.incidents;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('POLICE'),
+            title: const Text('Police'),
             actions: [
               IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: c.refresh),
               IconButton(tooltip: 'Sign out', icon: const Icon(Icons.logout), onPressed: () => c.signOut()),
@@ -146,18 +145,18 @@ class _PoliceHomeState extends State<PoliceHome> {
                       onChanged: (v) => runGuarded(context, () => c.setAvailable(v)),
                     ),
                     const SizedBox(height: 24),
-                    Text('ACTIVE INCIDENTS  ${items.length}',
+                    Text('Active incidents: ${items.length}',
                         style: RoadLinkFonts.display(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2, color: AppColors.textMuted)),
                     const SizedBox(height: 12),
                     if (items.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(14)),
+                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.zero),
                         child: Text(
                           c.isAvailable
                               ? 'Standing by. You will be alerted the moment an accident is reported near you.'
                               : 'You are off the dispatch list. Switch on "Available" to receive alerts.',
-                          style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted),
+                          style: RoadLinkFonts.body(color: AppColors.textMuted),
                         ),
                       ),
                     for (final i in items) _IncidentTile(incident: i, onTap: () => _open(i.id)),
@@ -180,7 +179,6 @@ class _IncidentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final alerted = incident.police?.state == 'notified';
-    final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -188,9 +186,9 @@ class _IncidentTile extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: alerted ? AppColors.alert : AppColors.border, width: alerted ? 2 : 1),
-          boxShadow: alerted ? [BoxShadow(color: AppColors.alert.withValues(alpha: 0.35), blurRadius: 18)] : null,
+          borderRadius: BorderRadius.zero,
+          // A new alert is an amber-framed row, like a late train on the board.
+          border: Border.all(color: alerted ? AppColors.amber : AppColors.border, width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,13 +202,13 @@ class _IncidentTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(policeStateLabel(incident.police?.state),
-                style: RoadLinkFonts.display(fontSize: 16, fontWeight: FontWeight.w700, color: alerted ? AppColors.alert : accent)),
+                style: RoadLinkFonts.display(fontSize: 16, fontWeight: FontWeight.w700, color: alerted ? AppColors.amber : AppColors.live)),
             const SizedBox(height: 8),
             Text(
               '${incident.patients} patient${incident.patients == 1 ? '' : 's'}'
-              '${incident.locationLabel == null ? '' : ' · near ${incident.locationLabel}'}'
+              '${incident.locationLabel == null ? '' : ', near ${incident.locationLabel}'}'
               '${incident.ambulance == null ? '' : ' · ambulance ${incident.ambulance!.plate}'}',
-              style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted, fontSize: 13),
+              style: RoadLinkFonts.body(color: AppColors.textMuted, fontSize: 13),
             ),
           ],
         ),
@@ -227,11 +225,11 @@ class _IncomingAlertDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.alert, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: const BorderSide(color: AppColors.alert, width: 2)),
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('ACCIDENT NEARBY', style: RoadLinkFonts.display(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.alert, letterSpacing: 1.4)),
+          Text('Accident nearby', style: RoadLinkFonts.display(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.alert, letterSpacing: 1.4)),
           SeverityBadge(incident.severity),
         ],
       ),
@@ -248,15 +246,15 @@ class _IncomingAlertDialog extends StatelessWidget {
           ]),
           if (incident.description.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(incident.description, style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted)),
+            Text(incident.description, style: RoadLinkFonts.body(color: AppColors.textMuted)),
           ],
         ],
       ),
       actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, 'decline'), child: const Text('CAN\'T ATTEND')),
-        TextButton(onPressed: () => Navigator.pop(context, 'later'), child: const Text('LATER')),
-        ElevatedButton(onPressed: () => Navigator.pop(context, 'accept'), child: const Text('ACCEPT')),
+        TextButton(onPressed: () => Navigator.pop(context, 'decline'), child: const Text('Can\'t attend')),
+        TextButton(onPressed: () => Navigator.pop(context, 'later'), child: const Text('Later')),
+        ElevatedButton(onPressed: () => Navigator.pop(context, 'accept'), child: const Text('Accept')),
       ],
     );
   }

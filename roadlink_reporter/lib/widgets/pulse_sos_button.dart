@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// The single primary action of RoadLink Reporter (SRS CIT-01): one
-/// large, unmissable control that reports an accident. Three
-/// continuously expanding rings behind it read as a radar/siren pulse —
-/// the app's signature visual, and a deliberate cue that this button
-/// is "always listening," not a static icon.
+/// The single primary action of RoadLink Reporter (SRS CIT-01): one large, unmissable control that reports an
+/// accident. It is set as a sign: a square red plate inside a pale 2px frame, the instruction in dark type, readable
+/// at arm's length in daylight or at night. It stays still (no looping pulse) and darkens while pressed.
 class PulseSosButton extends StatefulWidget {
   final VoidCallback onPressed;
   final String label;
@@ -13,93 +11,51 @@ class PulseSosButton extends StatefulWidget {
   const PulseSosButton({
     super.key,
     required this.onPressed,
-    this.label = 'REPORT\nACCIDENT',
+    this.label = 'Report\nan accident',
   });
 
   @override
   State<PulseSosButton> createState() => _PulseSosButtonState();
 }
 
-class _PulseSosButtonState extends State<PulseSosButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _PulseSosButtonState extends State<PulseSosButton> {
+  bool _down = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onPressed,
-      child: SizedBox(
-        width: 260,
-        height: 260,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final t = _controller.value;
-            return Stack(
-              alignment: Alignment.center,
+    return Semantics(
+      button: true,
+      label: widget.label.replaceAll('\n', ' '),
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        child: Container(
+          width: 248,
+          height: 248,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(border: Border.all(color: AppColors.textPrimary, width: 2)),
+          child: Container(
+            color: _down ? AppColors.alertDim : AppColors.alert,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _ring(t),
-                _ring((t + 0.33) % 1.0),
-                _ring((t + 0.66) % 1.0),
-                _core(),
+                Text('SOS', style: RoadLinkFonts.display(fontSize: 52, height: 1, color: _down ? AppColors.textPrimary : AppColors.ink)),
+                Text(
+                  widget.label,
+                  style: RoadLinkFonts.display(fontSize: 22, height: 1.1, color: _down ? AppColors.textPrimary : AppColors.ink),
+                ),
               ],
-            );
-          },
+            ),
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _core() {
-    return Container(
-      width: 160,
-      height: 160,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.alert, Color(0xFFD43410)],
-        ),
-        boxShadow: [
-          BoxShadow(color: AppColors.alert.withValues(alpha: 0.55), blurRadius: 30, spreadRadius: 4),
-        ],
-      ),
-      child: Text(
-        widget.label,
-        textAlign: TextAlign.center,
-        style: RoadLinkFonts.display(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.4,
-          height: 1.15,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-
-  Widget _ring(double t) {
-    final size = 160 + (100 * t);
-    final opacity = (1 - t).clamp(0.0, 1.0) * 0.5;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.alert.withValues(alpha: opacity), width: 2),
       ),
     );
   }

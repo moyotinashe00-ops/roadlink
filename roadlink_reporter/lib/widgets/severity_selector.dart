@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/incident.dart';
 import '../theme/app_theme.dart';
 
@@ -25,21 +24,22 @@ class SeveritySelector extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: selected ? s.color.withValues(alpha: 0.18) : AppColors.surface,
-                border: Border.all(color: selected ? s.color : AppColors.border, width: selected ? 2 : 1),
-                borderRadius: BorderRadius.circular(10),
+                // Square cells; the chosen one fills pale with dark text, like a picked station on the board.
+                color: selected ? AppColors.textPrimary : AppColors.surface,
+                border: Border.all(color: selected ? AppColors.textPrimary : AppColors.border, width: 2),
+                borderRadius: BorderRadius.zero,
               ),
               child: Column(
                 children: [
-                  Icon(s.icon, color: selected ? s.color : AppColors.textMuted, size: 22),
+                  Icon(s.icon, color: selected ? AppColors.ink : s.color, size: 22),
                   const SizedBox(height: 6),
                   Text(
                     s.label,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.ibmPlexSans(
+                    style: RoadLinkFonts.body(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? s.color : AppColors.textMuted,
+                      fontWeight: FontWeight.w500,
+                      color: selected ? AppColors.ink : AppColors.textMuted,
                     ),
                   ),
                 ],

@@ -34,7 +34,7 @@ class PoliceApp extends StatelessWidget {
       role: FieldRole.police,
       title: 'Police',
       subtitle: 'Traffic unit console',
-      accent: const Color(0xFF4C8DFF),
+      accent: AppColors.accent,
       icon: Icons.local_police_rounded,
       enablePush: pushEnabled,
       home: (controller) => PoliceHome(controller: controller),

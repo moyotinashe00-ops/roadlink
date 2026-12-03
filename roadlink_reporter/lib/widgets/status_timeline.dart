@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/incident.dart';
 import '../theme/app_theme.dart';
 
@@ -82,7 +81,6 @@ class StatusTimeline extends StatelessWidget {
                     width: 16,
                     height: 16,
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
                       color: row.done ? AppColors.amber : Colors.transparent,
                       border: Border.all(color: row.done ? AppColors.amber : AppColors.border, width: 2),
                     ),
@@ -91,7 +89,7 @@ class StatusTimeline extends StatelessWidget {
                     Expanded(
                       child: Container(
                         width: 2,
-                        color: row.done ? AppColors.amber.withValues(alpha: 0.5) : AppColors.border,
+                        color: row.done ? AppColors.amber : AppColors.border,
                       ),
                     ),
                 ],
@@ -106,7 +104,7 @@ class StatusTimeline extends StatelessWidget {
                       Expanded(
                         child: Text(
                           row.label,
-                          style: GoogleFonts.ibmPlexSans(
+                          style: RoadLinkFonts.body(
                             fontSize: 15,
                             fontWeight: row.done ? FontWeight.w600 : FontWeight.w400,
                             color: row.done ? AppColors.textPrimary : AppColors.textMuted,
@@ -116,7 +114,7 @@ class StatusTimeline extends StatelessWidget {
                       if (row.time != null)
                         Text(
                           row.time!,
-                          style: GoogleFonts.ibmPlexSans(fontSize: 13, color: AppColors.textMuted),
+                          style: RoadLinkFonts.body(fontSize: 13, color: AppColors.textMuted),
                         ),
                     ],
                   ),

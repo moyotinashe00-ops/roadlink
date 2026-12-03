@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'api_client.dart';
 import 'field_controller.dart';
@@ -62,17 +61,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(
                       width: 68,
                       height: 68,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(22), bottomRight: Radius.circular(22), topRight: Radius.circular(6), bottomLeft: Radius.circular(6)),
-                        gradient: LinearGradient(colors: [accent, accent.withValues(alpha: 0.55)]),
-                        boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 28)],
-                      ),
+                      decoration: BoxDecoration(color: accent, border: Border.all(color: AppColors.textPrimary, width: 2)),
                       child: Icon(widget.icon, color: Colors.white, size: 36),
                     ),
                     const SizedBox(height: 22),
-                    Text('ROADLINK', style: Theme.of(context).textTheme.displayLarge),
-                    Text(widget.title.toUpperCase(),
+                    Text('RoadLink', style: Theme.of(context).textTheme.displayLarge),
+                    Text(widget.title,
                         style: RoadLinkFonts.display(fontSize: 16, letterSpacing: 6, color: AppColors.amber, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(widget.subtitle, style: Theme.of(context).textTheme.bodyMedium),
@@ -93,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (message != null) ...[
                       const SizedBox(height: 14),
-                      Text(message, style: GoogleFonts.ibmPlexSans(color: AppColors.alert)),
+                      Text(message, style: RoadLinkFonts.body(color: AppColors.alert)),
                     ],
                     const SizedBox(height: 22),
                     SizedBox(
@@ -103,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18)),
                         child: _busy
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                            : Text('SIGN IN', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2, color: Colors.white)),
+                            : Text('Sign in', style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2, color: Colors.white)),
                       ),
                     ),
                   ],

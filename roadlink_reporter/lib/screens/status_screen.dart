@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../models/incident.dart';
 import '../services/api_service.dart';
@@ -53,7 +52,7 @@ class _StatusScreenState extends State<StatusScreen> {
     final closed = _incident.status == IncidentStatus.admitted ||
         _incident.status == IncidentStatus.closed;
     return Scaffold(
-      appBar: AppBar(title: const Text('LIVE STATUS')),
+      appBar: AppBar(title: const Text('Live status')),
       body: HudBackground(
         child: SafeArea(
           child: ListView(
@@ -63,13 +62,13 @@ class _StatusScreenState extends State<StatusScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('REFERENCE', style: GoogleFonts.ibmPlexSans(fontSize: 12, letterSpacing: 2, color: AppColors.textMuted)),
+                    Text('Reference', style: RoadLinkFonts.body(fontSize: 12, letterSpacing: 2, color: AppColors.textMuted)),
                     const SizedBox(height: 4),
                     Text(
                       _incident.referenceNumber ?? '—',
@@ -82,15 +81,12 @@ class _StatusScreenState extends State<StatusScreen> {
                           width: 10,
                           height: 10,
                           margin: const EdgeInsets.only(right: 8),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: closed ? AppColors.safe : AppColors.alert,
-                          ),
+                          color: closed ? AppColors.safe : AppColors.live,
                         ),
                         Expanded(
                           child: Text(
                             _incident.statusLabel,
-                            style: GoogleFonts.ibmPlexSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            style: RoadLinkFonts.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                           ),
                         ),
                       ],
@@ -104,7 +100,7 @@ class _StatusScreenState extends State<StatusScreen> {
                   child: Text(
                     'Live status could not be refreshed. Retrying automatically. '
                     '$_refreshError',
-                    style: GoogleFonts.ibmPlexSans(
+                    style: RoadLinkFonts.body(
                       color: AppColors.alert,
                       fontSize: 13,
                     ),
@@ -112,7 +108,7 @@ class _StatusScreenState extends State<StatusScreen> {
                 ),
               const SizedBox(height: 28),
               Text(
-                'RESPONSE TIMELINE',
+                'Response timeline',
                 style: RoadLinkFonts.display(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: AppColors.textMuted),
               ),
               const SizedBox(height: 16),
@@ -126,7 +122,7 @@ class _StatusScreenState extends State<StatusScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     _incident.closingMessage ?? 'Incident closed. Thank you for reporting.',
-                    style: GoogleFonts.ibmPlexSans(color: AppColors.safe),
+                    style: RoadLinkFonts.body(color: AppColors.safe),
                   ),
                 ),
             ],

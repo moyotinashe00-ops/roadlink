@@ -34,7 +34,7 @@ class AmbulanceApp extends StatelessWidget {
       role: FieldRole.ambulance,
       title: 'Ambulance',
       subtitle: 'Crew console',
-      accent: const Color(0xFFFF4B1F),
+      accent: AppColors.accent,
       icon: Icons.emergency_rounded,
       enablePush: pushEnabled,
       home: (controller) => AmbulanceHome(controller: controller),

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/incident.dart';
@@ -100,9 +99,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('ROADLINK', style: Theme.of(context).textTheme.displayLarge?.copyWith(fontSize: 28)),
+                        Text('RoadLink', style: Theme.of(context).textTheme.displayLarge?.copyWith(fontSize: 28)),
                         Text(
-                          'REPORTER',
+                          'Reporter',
                           style: RoadLinkFonts.display(
                             fontSize: 15,
                             letterSpacing: 4,
@@ -116,18 +115,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         border: Border.all(color: AppColors.border),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.zero,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.safe),
-                          ),
-                          const SizedBox(width: 6),
-                          Text('HARARE', style: GoogleFonts.ibmPlexSans(fontSize: 12, color: AppColors.textMuted)),
+                          Text('Harare', style: RoadLinkFonts.body(fontSize: 12, color: AppColors.textMuted)),
                         ],
                       ),
                     ),
@@ -145,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Your location is captured automatically.\nNo account needed.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.ibmPlexSans(fontSize: 13, color: AppColors.textMuted),
+                  style: RoadLinkFonts.body(fontSize: 13, color: AppColors.textMuted),
                 ),
                 const Spacer(),
                 ListenableBuilder(
@@ -170,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: _callDispatch,
                     icon: const Icon(Icons.call, color: AppColors.amber),
                     label: Text(
-                      'CALL DISPATCH CENTRE',
+                      'Call the dispatch centre',
                       style: RoadLinkFonts.display(fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.amber),
                     ),
                     style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
@@ -199,9 +192,9 @@ class _PendingCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.amber.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.amber.withValues(alpha: 0.7), width: 1.5),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.zero,
+        border: Border.all(color: AppColors.amber, width: 2),
       ),
       child: Row(
         children: [
@@ -212,10 +205,10 @@ class _PendingCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  count == 1 ? '1 REPORT WAITING FOR SIGNAL' : '$count REPORTS WAITING FOR SIGNAL',
+                  count == 1 ? '1 report waiting for signal' : '$count reports waiting for signal',
                   style: RoadLinkFonts.display(fontWeight: FontWeight.w800, fontSize: 15, letterSpacing: 1, color: AppColors.amber),
                 ),
-                Text('Sent automatically when the network is back.', style: GoogleFonts.ibmPlexSans(fontSize: 12, color: AppColors.textMuted)),
+                Text('Sent automatically when the network is back.', style: RoadLinkFonts.body(fontSize: 12, color: AppColors.textMuted)),
               ],
             ),
           ),
@@ -223,7 +216,7 @@ class _PendingCard extends StatelessWidget {
             onPressed: sending ? null : onSendNow,
             child: sending
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('SEND NOW'),
+                : const Text('Send now'),
           ),
         ],
       ),
@@ -245,7 +238,7 @@ class _ActiveReportCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.zero,
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
@@ -260,7 +253,7 @@ class _ActiveReportCard extends StatelessWidget {
                     'Active report ${incident.referenceNumber ?? ''}',
                     style: RoadLinkFonts.display(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textPrimary),
                   ),
-                  Text(incident.statusLabel, style: GoogleFonts.ibmPlexSans(fontSize: 13, color: AppColors.textMuted)),
+                  Text(incident.statusLabel, style: RoadLinkFonts.body(fontSize: 13, color: AppColors.textMuted)),
                 ],
               ),
             ),

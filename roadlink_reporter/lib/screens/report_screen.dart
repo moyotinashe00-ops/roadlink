@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -111,7 +110,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _submit() async {
     if (_position == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Waiting for GPS location — try again in a moment.')),
+        const SnackBar(content: Text('Waiting for the GPS location. Try again in a moment.')),
       );
       return;
     }
@@ -158,7 +157,7 @@ class _ReportScreenState extends State<ReportScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: const Text('Saved — will send when there is signal'),
+        title: const Text('Saved. It will send when there is signal'),
         content: Text(
           'There is no connection right now. Your report is saved on this phone and will be sent automatically '
           'as soon as the network is back.${hasPhoto ? ' The photo could not be kept; the report will go without it.' : ''}\n\n'
@@ -172,7 +171,7 @@ class _ReportScreenState extends State<ReportScreen> {
               final uri = Uri(scheme: 'tel', path: '999');
               if (await canLaunchUrl(uri)) await launchUrl(uri);
             },
-            child: const Text('CALL DISPATCH'),
+            child: const Text('Call dispatch'),
           ),
         ],
       ),
@@ -191,14 +190,14 @@ class _ReportScreenState extends State<ReportScreen> {
         title: const Text('Report not sent'),
         content: Text('$error\n\nYour report was not sent. Call dispatch or try again.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('RETRY')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Retry')),
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
               final uri = Uri(scheme: 'tel', path: '999');
               if (await canLaunchUrl(uri)) await launchUrl(uri);
             },
-            child: const Text('CALL DISPATCH'),
+            child: const Text('Call dispatch'),
           ),
         ],
       ),
@@ -215,7 +214,7 @@ class _ReportScreenState extends State<ReportScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('VIEW LIVE STATUS'),
+            child: const Text('View live status'),
           ),
         ],
       ),
@@ -225,7 +224,7 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('REPORT ACCIDENT')),
+      appBar: AppBar(title: const Text('Report an accident')),
       body: HudBackground(
         child: SafeArea(
           child: ListView(
@@ -244,7 +243,7 @@ class _ReportScreenState extends State<ReportScreen> {
               const SizedBox(height: 24),
               Text('How serious does it look?', style: RoadLinkFonts.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
               const SizedBox(height: 4),
-              Text('This is your first estimate. Responders confirm it at the scene.', style: GoogleFonts.ibmPlexSans(fontSize: 12, color: AppColors.textMuted)),
+              Text('This is your first estimate. Responders confirm it at the scene.', style: RoadLinkFonts.body(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 10),
               SeveritySelector(value: _severity, onChanged: (s) => setState(() => _severity = s)),
               const SizedBox(height: 24),
@@ -265,7 +264,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   height: 90,
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.zero,
                     border: Border.all(color: AppColors.border),
                   ),
                   child: _photo == null
@@ -275,12 +274,12 @@ class _ReportScreenState extends State<ReportScreen> {
                             children: [
                               const Icon(Icons.add_a_photo, color: AppColors.textMuted),
                               const SizedBox(width: 8),
-                              Text('Attach a photo (optional)', style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted)),
+                              Text('Attach a photo (optional)', style: RoadLinkFonts.body(color: AppColors.textMuted)),
                             ],
                           ),
                         )
                       : ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.zero,
                           child: Image.memory(_photoBytes!, fit: BoxFit.cover, width: double.infinity),
                         ),
                 ),
@@ -298,7 +297,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
                         )
                       : Text(
-                          'SEND REPORT',
+                          'Send report',
                           style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: Colors.white),
                         ),
                 ),
@@ -331,7 +330,7 @@ class _LocationCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -343,18 +342,18 @@ class _LocationCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: locating
-                ? Text('Locking GPS location…', style: GoogleFonts.ibmPlexSans(color: AppColors.textMuted))
+                ? Text('Locking GPS location…', style: RoadLinkFonts.body(color: AppColors.textMuted))
                 : error != null
-                    ? Text(error!, style: GoogleFonts.ibmPlexSans(color: AppColors.alert, fontSize: 13))
+                    ? Text(error!, style: RoadLinkFonts.body(color: AppColors.alert, fontSize: 13))
                     : Text(
                         'Location locked: ${position!.latitude.toStringAsFixed(5)}, ${position!.longitude.toStringAsFixed(5)}',
-                        style: GoogleFonts.ibmPlexSans(color: AppColors.textPrimary, fontSize: 13),
+                        style: RoadLinkFonts.body(color: AppColors.textPrimary, fontSize: 13),
                       ),
           ),
           if (locating)
             const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber))
           else if (error != null)
-            TextButton(onPressed: onRetry, child: const Text('RETRY')),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );
@@ -372,7 +371,7 @@ class _VictimStepper extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Row(

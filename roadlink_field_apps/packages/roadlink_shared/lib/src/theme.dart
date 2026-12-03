@@ -1,112 +1,165 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Neutrals + status colours shared by every RoadLink app. The per-app accent
-/// (police blue, ambulance red) comes from [AppTheme.dark] and is read back
-/// through `Theme.of(context).colorScheme.primary`.
+/// RoadLink's phone apps use Wayfind, the same system as the dispatch console and hospital board, in its "night"
+/// colourway: blue-black paper, pale ink, square 2px borders, cobalt for what is live, amber for figures. Crews read
+/// these screens in ambulances and patrol cars at night, so the phones stay dark while the desk screens are light.
+/// Every colour the apps use lives here.
 class AppColors {
   AppColors._();
-  static const Color bg = Color(0xFF0D0A0F);
-  static const Color surface = Color(0xFF17121B);
-  static const Color surfaceAlt = Color(0xFF211A27);
-  static const Color border = Color(0xFF372C3E);
-  static const Color alert = Color(0xFFFF4B1F);
-  static const Color amber = Color(0xFFFFC21A);
-  static const Color safe = Color(0xFF46E08F);
-  static const Color lime = Color(0xFFD7FF3A); // hi-vis brand accent
-  static const Color textPrimary = Color(0xFFF5EEE3);
-  static const Color textMuted = Color(0xFFA79B9D);
+  static const Color bg = Color(0xFF080B10); // paper
+  static const Color surface = Color(0xFF13161D); // a well on the paper
+  static const Color surfaceAlt = Color(0xFF1E2229);
+  static const Color border = Color(0xFF3E434B); // hairlines and quiet borders
+  static const Color ink = Color(0xFF0A0D13); // text on amber or on a light plate
+  static const Color textPrimary = Color(0xFFEFF2F5);
+  static const Color textMuted = Color(0xFFA6ABB2);
+
+  /// Cobalt, filled: the primary action. White text on it reads at 6:1.
+  static const Color accent = Color(0xFF2055E1);
+
+  /// Cobalt, lifted for the dark paper: what is live, selected or current.
+  static const Color live = Color(0xFF6193FF);
+
+  /// Amber: figures, and a fill under ink text for anything late or missing.
+  static const Color amber = Color(0xFFF4B522);
+
+  /// Triage red and green, used for severity and for danger only.
+  static const Color alert = Color(0xFFED4C3D);
+  static const Color safe = Color(0xFF54C57A);
 }
 
-/// Typography helpers. The display face is Big Shoulders Display, a condensed road-sign style that
-/// matches the dashboard. If that family is ever missing from the installed google_fonts version we
-/// fall back to Rajdhani, so a font problem can never crash the app.
+/// Chivo Mono throughout, the Wayfind face (a sober grotesk cut to the fixed cell of a departures board). Tracking
+/// is kept tight whatever a caller asks for: signage reads through the face and the borders, never through spacing.
+/// If the font cannot load, IBM Plex Mono stands in so a font problem never crashes the app.
 class RoadLinkFonts {
   RoadLinkFonts._();
 
-  /// Big Shoulders runs narrow, so it is scaled up slightly to keep the same visual size as before.
-  static const double _displayScale = 1.12;
+  static double? _tight(double? letterSpacing) => letterSpacing == null ? null : (letterSpacing > 0.3 ? 0.3 : letterSpacing);
 
-  static TextStyle display({
-    double? fontSize,
-    FontWeight? fontWeight,
-    double? letterSpacing,
-    Color? color,
-    double? height,
-  }) {
+  static TextStyle _mono({double? fontSize, FontWeight? fontWeight, double? letterSpacing, Color? color, double? height}) {
     try {
-      return GoogleFonts.getFont(
-        'Big Shoulders Display',
-        fontSize: fontSize == null ? null : fontSize * _displayScale,
-        fontWeight: fontWeight,
-        letterSpacing: letterSpacing,
-        color: color,
-        height: height,
-      );
+      return GoogleFonts.getFont('Chivo Mono',
+          fontSize: fontSize, fontWeight: fontWeight, letterSpacing: _tight(letterSpacing), color: color, height: height,
+          fontFeatures: const [FontFeature.tabularFigures()]);
     } catch (_) {
-      return GoogleFonts.rajdhani(
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        letterSpacing: letterSpacing,
-        color: color,
-        height: height,
-      );
+      return GoogleFonts.ibmPlexMono(
+          fontSize: fontSize, fontWeight: fontWeight, letterSpacing: _tight(letterSpacing), color: color, height: height);
     }
   }
+
+  /// Heads, figures and buttons: Chivo Mono at 800 unless a weight is given.
+  static TextStyle display({double? fontSize, FontWeight? fontWeight, double? letterSpacing, Color? color, double? height}) =>
+      _mono(fontSize: fontSize, fontWeight: fontWeight ?? FontWeight.w800, letterSpacing: letterSpacing ?? -0.3, color: color, height: height);
+
+  /// Running text and labels: Chivo Mono at 400 (500 for labels).
+  static TextStyle body({double? fontSize, FontWeight? fontWeight, double? letterSpacing, Color? color, double? height}) =>
+      _mono(fontSize: fontSize, fontWeight: fontWeight, letterSpacing: letterSpacing, color: color, height: height ?? 1.45);
 }
 
 class AppTheme {
   AppTheme._();
 
+  static const _square = RoundedRectangleBorder(borderRadius: BorderRadius.zero);
+  static const _bar = 2.0; // Wayfind's border weight
+
   static ThemeData dark({required Color accent}) {
-    final base = GoogleFonts.ibmPlexSansTextTheme(ThemeData.dark().textTheme);
+    final base = ThemeData.dark().textTheme.apply(
+          fontFamily: RoadLinkFonts.body().fontFamily,
+          bodyColor: AppColors.textPrimary,
+          displayColor: AppColors.textPrimary,
+        );
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.bg,
       colorScheme: ColorScheme.dark(
         primary: accent,
-        secondary: AppColors.lime,
+        onPrimary: Colors.white,
+        secondary: AppColors.live,
         surface: AppColors.surface,
         error: AppColors.alert,
       ),
       textTheme: base.copyWith(
-        displayLarge: RoadLinkFonts.display(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: AppColors.textPrimary),
-        headlineMedium: RoadLinkFonts.display(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textPrimary),
-        titleLarge: RoadLinkFonts.display(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-        bodyLarge: GoogleFonts.ibmPlexSans(fontSize: 16, color: AppColors.textPrimary),
-        bodyMedium: GoogleFonts.ibmPlexSans(fontSize: 14, color: AppColors.textMuted),
+        displayLarge: RoadLinkFonts.display(fontSize: 34, color: AppColors.textPrimary, height: 1.0),
+        headlineMedium: RoadLinkFonts.display(fontSize: 24, color: AppColors.textPrimary, height: 1.05),
+        titleLarge: RoadLinkFonts.display(fontSize: 20, color: AppColors.textPrimary),
+        bodyLarge: RoadLinkFonts.body(fontSize: 16, color: AppColors.textPrimary),
+        bodyMedium: RoadLinkFonts.body(fontSize: 14, color: AppColors.textMuted),
+        labelLarge: RoadLinkFonts.display(fontSize: 15),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: RoadLinkFonts.display(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2, color: AppColors.textPrimary),
+        shape: const Border(bottom: BorderSide(color: AppColors.textPrimary, width: _bar)),
+        titleTextStyle: RoadLinkFonts.display(fontSize: 20, color: AppColors.textPrimary),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: accent,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          disabledBackgroundColor: AppColors.surfaceAlt,
+          disabledForegroundColor: AppColors.textMuted,
+          elevation: 0,
+          minimumSize: const Size(48, 52),
+          textStyle: RoadLinkFonts.display(fontSize: 15),
+          shape: _square,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.lime,
-          side: const BorderSide(color: AppColors.lime),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          foregroundColor: AppColors.textPrimary,
+          minimumSize: const Size(48, 52),
+          side: const BorderSide(color: AppColors.textPrimary, width: _bar),
+          textStyle: RoadLinkFonts.display(fontSize: 15),
+          shape: _square,
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.live, textStyle: RoadLinkFonts.display(fontSize: 15), shape: _square),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.white, shape: _square)),
+      chipTheme: ChipThemeData(
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: BorderSide(color: AppColors.border, width: _bar)),
+        selectedColor: AppColors.textPrimary,
+        backgroundColor: AppColors.surface,
+        labelStyle: RoadLinkFonts.body(fontSize: 14, fontWeight: FontWeight.w500),
+        secondaryLabelStyle: RoadLinkFonts.body(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.ink),
+        checkmarkColor: AppColors.ink,
+      ),
+      cardTheme: const CardThemeData(shape: _square, color: AppColors.surface, elevation: 0),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.bg,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: BorderSide(color: AppColors.textPrimary, width: _bar)),
+        titleTextStyle: RoadLinkFonts.display(fontSize: 20, color: AppColors.textPrimary),
+        contentTextStyle: RoadLinkFonts.body(fontSize: 15, color: AppColors.textPrimary),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: AppColors.bg, shape: _square),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.textPrimary,
+        contentTextStyle: RoadLinkFonts.body(fontSize: 14, color: AppColors.ink),
+        shape: _square,
+        behavior: SnackBarBehavior.floating,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : AppColors.textMuted),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? accent : AppColors.surfaceAlt),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.all(14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: accent, width: 1.6)),
-        hintStyle: GoogleFonts.ibmPlexSans(color: AppColors.textMuted),
+        border: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: AppColors.textMuted, width: _bar)),
+        enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: AppColors.textMuted, width: _bar)),
+        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: AppColors.live, width: _bar)),
+        errorBorder: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: AppColors.alert, width: _bar)),
+        hintStyle: RoadLinkFonts.body(color: AppColors.textMuted),
+        labelStyle: RoadLinkFonts.body(color: AppColors.textMuted, fontWeight: FontWeight.w500),
       ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.live),
       dividerColor: AppColors.border,
     );
   }
