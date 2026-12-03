@@ -27,6 +27,7 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   const [closing, setClosing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: 'new' | 'ok' | 'error', text }
+  const [hotspots, setHotspots] = useState(null); // null = black-spot layer off
 
   const { board, fleet, live, loading, error, refresh, upsert } = useConsole({
     api, baseUrl, token: session.token, onAuthLost: onLogout,
@@ -69,6 +70,16 @@ export default function Console({ api, baseUrl, session, onLogout }) {
     } catch (e) { onError(e); }
   }
 
+  async function toggleHotspots() {
+    if (hotspots) return setHotspots(null);
+    try {
+      const spots = await api.hotspots(90);
+      setHotspots(spots);
+      if (!spots.length) setNotice({ kind: 'ok', text: 'No repeated crash spots in the last 90 days.' });
+    } catch (e) { onError(e); }
+    return undefined;
+  }
+
   function toggleMute() { const m = !muted; setMuted(m); saveMuted(m); }
   const bannerText = notice ? notice.text : error;
 
@@ -108,7 +119,7 @@ export default function Console({ api, baseUrl, session, onLogout }) {
       <main className="console__body">
         <IncidentList open={open} closed={closed} tab={tab} onTab={setTab} selectedId={selectedId} onSelect={(id) => { setCreating(false); setSelectedId(id); }} now={now} />
         <MapView incidents={mapIncidents} fleet={fleet} selectedId={selectedId} onSelect={(id) => { setCreating(false); setSelectedId(id); }}
-          pickMode={creating} picked={picked} onPick={setPicked} />
+          pickMode={creating} picked={picked} onPick={setPicked} hotspots={hotspots} onToggleHotspots={toggleHotspots} />
         <aside className="console__side">
           {creating ? (
             <NewReportPanel picked={picked} onCancel={() => { setCreating(false); setPicked(null); }} onSubmit={sendReport} />

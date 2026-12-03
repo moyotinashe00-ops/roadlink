@@ -45,11 +45,15 @@ function setupServer(over = {}) {
       server.hospital = { ...server.hospital, trauma_bays_free: init.body ? JSON.parse(init.body).trauma_bays_free : 0 };
       return ok(server.hospital);
     }
-    const m = path.match(/^\/incidents\/([^/]+)\/hospital\/(acknowledge|admit)$/);
+    const m = path.match(/^\/incidents\/([^/]+)\/hospital\/(acknowledge|admit|reserve-bay|divert)$/);
     if (m) {
       const inc = server.incidents.find((i) => i.id === m[1]);
-      inc.assignment.hospital.state = m[2] === 'acknowledge' ? 'acknowledged' : 'admitted';
-      if (m[2] === 'admit') inc.status = 'admitted';
+      const body = init.body ? JSON.parse(init.body) : {};
+      const takeBay = () => { inc.assignment.hospital.bay_reserved = true; server.hospital = { ...server.hospital, trauma_bays_free: server.hospital.trauma_bays_free - 1 }; };
+      if (m[2] === 'acknowledge') { inc.assignment.hospital.state = 'acknowledged'; if (body.reserve_bay) takeBay(); }
+      if (m[2] === 'reserve-bay') takeBay();
+      if (m[2] === 'admit') { inc.assignment.hospital.state = 'admitted'; inc.status = 'admitted'; }
+      if (m[2] === 'divert') { inc.assignment.hospital.state = 'diverted'; inc.assignment.hospital.note = body.reason; }
       return ok(inc);
     }
     if (path.match(/^\/incidents\/[^/]+\/timeline$/)) {
@@ -105,7 +109,7 @@ describe('the intake workflow', () => {
     expect(within(card).getByText('ADX-1001')).toBeInTheDocument();
     expect(within(card).getByRole('timer')).toBeInTheDocument();
 
-    await user.click(within(card).getByRole('button', { name: /acknowledge/i }));
+    await user.click(within(card).getByRole('button', { name: /acknowledge only/i }));
     expect(calls.some((c) => c.method === 'POST' && c.path === `/incidents/${inc.id}/hospital/acknowledge`)).toBe(true);
 
     const preparing = await screen.findByRole('region', { name: /preparing/i });
@@ -134,8 +138,59 @@ describe('the intake workflow', () => {
     const original = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url, init = {}) =>
       (init.method === 'POST' ? { ok: false, status: 409, json: async () => ({ error: { code: 'BAD_STATE', message: 'Already acknowledged' } }) } : original(url, init)));
-    await user.click(within(card).getByRole('button', { name: /acknowledge/i }));
+    await user.click(within(card).getByRole('button', { name: /acknowledge only/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Already acknowledged');
+  });
+});
+
+describe('holding a bay and turning a patient away', () => {
+  it('acknowledges and holds a bay in one step; the free count drops and the card says so', async () => {
+    const inc = incident();
+    setupServer({ incidents: [inc] });
+    const user = await signIn();
+    const card = (await screen.findByText(inc.reference_number)).closest('article');
+    await user.click(within(card).getByRole('button', { name: /acknowledge & hold a bay/i }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/hospital/acknowledge')).body).toEqual({ reserve_bay: true }));
+    const preparing = await screen.findByRole('region', { name: /preparing/i });
+    expect(await within(preparing).findByTestId('bay-held')).toBeInTheDocument();
+    expect(within(preparing).queryByRole('button', { name: /hold a bay/i })).not.toBeInTheDocument();
+    await waitFor(() => expect(calls.filter((c) => c.path === '/hospitals').length).toBeGreaterThanOrEqual(2)); // capacity reloaded
+  });
+
+  it('can hold a bay later, after acknowledging', async () => {
+    const inc = incident();
+    setupServer({ incidents: [inc] });
+    const user = await signIn();
+    const card = (await screen.findByText(inc.reference_number)).closest('article');
+    await user.click(within(card).getByRole('button', { name: /acknowledge only/i }));
+    const preparing = await screen.findByRole('region', { name: /preparing/i });
+    await user.click(await within(preparing).findByRole('button', { name: /^hold a bay$/i }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/hospital/reserve-bay'))).toBe(true));
+    expect(await within(preparing).findByTestId('bay-held')).toBeInTheDocument();
+  });
+
+  it('will not offer to hold a bay when none is free', async () => {
+    const inc = incident();
+    setupServer({ incidents: [inc], hospital: { ...HOSP, trauma_bays_free: 0 } });
+    await signIn();
+    const card = (await screen.findByText(inc.reference_number)).closest('article');
+    await waitFor(() => expect(within(card).getByRole('button', { name: /acknowledge & hold a bay/i })).toBeDisabled());
+    expect(within(card).getByRole('button', { name: /acknowledge only/i })).toBeEnabled();
+  });
+
+  it('turns a patient away with a reason; the card leaves the board and dispatch is told', async () => {
+    const inc = incident();
+    setupServer({ incidents: [inc] });
+    const user = await signIn();
+    const card = (await screen.findByText(inc.reference_number)).closest('article');
+    await user.click(within(card).getByRole('button', { name: /can.t take/i }));
+    const send = within(card).getByRole('button', { name: /send to dispatch/i });
+    expect(send).toBeDisabled(); // a reason is required
+    await user.click(within(card).getByRole('button', { name: 'No surgeon available' }));
+    await user.click(send);
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith('/hospital/divert')).body).toEqual({ reason: 'No surgeon available' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('dispatch has been told');
+    await waitFor(() => expect(screen.queryByText(inc.reference_number)).not.toBeInTheDocument());
   });
 });
 

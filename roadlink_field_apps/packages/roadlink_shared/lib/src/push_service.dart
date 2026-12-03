@@ -13,6 +13,18 @@ abstract class PushSource {
 
   /// Firebase rotates tokens now and then; each new one arrives here.
   Stream<String> get tokenRefreshes;
+
+  /// The incident id of each alert the user taps while the app is in the background.
+  Stream<String> get openedIncidentIds;
+
+  /// The incident id of the alert that launched the app from closed, if any.
+  Future<String?> initialIncidentId();
+}
+
+/// Core puts the incident id in every push's data (`incident_id`).
+String? incidentIdOf(Map<String, dynamic> data) {
+  final id = data['incident_id'];
+  return id is String && id.isNotEmpty ? id : null;
 }
 
 class FirebasePushSource implements PushSource {
@@ -29,6 +41,16 @@ class FirebasePushSource implements PushSource {
 
   @override
   Stream<String> get tokenRefreshes => _messaging.onTokenRefresh;
+
+  @override
+  Stream<String> get openedIncidentIds =>
+      FirebaseMessaging.onMessageOpenedApp.map((m) => incidentIdOf(m.data)).where((id) => id != null).cast<String>();
+
+  @override
+  Future<String?> initialIncidentId() async {
+    final m = await _messaging.getInitialMessage();
+    return m == null ? null : incidentIdOf(m.data);
+  }
 }
 
 /// Registers this phone with RoadLink Core so it can send alerts while the app is closed.
@@ -48,6 +70,11 @@ class PushService {
 
   PushSource? _source;
   StreamSubscription<String>? _refresh;
+  StreamSubscription<String>? _openedSub;
+  final StreamController<String> _opened = StreamController<String>.broadcast();
+
+  /// Incident ids from alerts the user tapped (including the one that launched the app). The app opens them.
+  Stream<String> get openedIncidents => _opened.stream;
 
   /// True once a token has been registered and refreshes are being followed.
   bool get active => _refresh != null;
@@ -63,6 +90,10 @@ class PushService {
       await register(token);
       await _refresh?.cancel();
       _refresh = source.tokenRefreshes.listen((t) => unawaited(_registerQuietly(t)));
+      await _openedSub?.cancel();
+      _openedSub = source.openedIncidentIds.listen(_opened.add);
+      final launchedBy = await source.initialIncidentId();
+      if (launchedBy != null) _opened.add(launchedBy);
       return true;
     } catch (e) {
       debugPrint('Push alerts not set up: $e');
@@ -75,6 +106,8 @@ class PushService {
   Future<void> stop({bool tellServer = true}) async {
     await _refresh?.cancel();
     _refresh = null;
+    await _openedSub?.cancel();
+    _openedSub = null;
     if (!tellServer || clear == null) return;
     try {
       await clear!();

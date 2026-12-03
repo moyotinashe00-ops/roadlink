@@ -451,3 +451,55 @@ describe('live updates', () => {
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 });
+
+describe('more than one ambulance, and hospital handover', () => {
+  it('sends another ambulance to an incident that already has one', async () => {
+    incidents = [withAmbulance('enRoute', { victim_count: 6 })];
+    const added = withAmbulance('enRoute', { victim_count: 6 });
+    added.assignment.extra_ambulances = [{ ambulance_id: 'amb-2', plate_number: 'ADX-1002', state: 'assigned', eta_minutes: 9, eta_source: 'road' }];
+    installFetch({ 'POST /incidents/inc-1/ambulances': () => added });
+    signIn();
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /send another ambulance \(6 patients\)/i }));
+    const row = (await screen.findAllByText('ADX-1002')).at(-1).closest('li');
+    await user.click(within(row).getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posted('/incidents/inc-1/ambulances')).toBeTruthy());
+    expect(posted('/incidents/inc-1/ambulances').body).toEqual({ ambulance_id: 'amb-2' });
+    const crews = await screen.findByRole('list', { name: 'Additional ambulances' });
+    expect(within(crews).getByText('ADX-1002')).toBeInTheDocument();
+    expect(within(crews).getByText('ETA 9 min')).toBeInTheDocument(); // road time: no "est."
+  });
+
+  it('stands an extra crew down', async () => {
+    const inc = withAmbulance('enRoute');
+    inc.assignment.extra_ambulances = [{ ambulance_id: 'amb-2', plate_number: 'ADX-1002', state: 'enRoute', eta_minutes: 4, eta_source: 'estimate' }];
+    incidents = [inc];
+    installFetch({ 'DELETE /incidents/inc-1/ambulances/amb-2': () => withAmbulance('enRoute') });
+    signIn();
+    render(<App />);
+    const user = userEvent.setup();
+    const crews = await screen.findByRole('list', { name: 'Additional ambulances' });
+    expect(within(crews).getByText('ETA 4 min est.')).toBeInTheDocument();
+    await user.click(within(crews).getByRole('button', { name: 'Stand down' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/incidents/inc-1/ambulances/amb-2')).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Additional ambulances' })).not.toBeInTheDocument());
+  });
+
+  it('shows a reserved bay, and warns when the hospital turns the patient away', async () => {
+    const inc = withAmbulance('transporting');
+    inc.assignment.hospital = { hospital_id: 'h-9', name: 'Harare Central Hospital', state: 'diverted', note: 'CT scanner down', bay_reserved: false };
+    incidents = [inc];
+    installFetch();
+    signIn();
+    render(<App />);
+    expect(await screen.findByTestId('hospital-diverted')).toHaveTextContent('Harare Central Hospital cannot take this patient: CT scanner down');
+    expect(screen.getByText('Cannot take patient')).toBeInTheDocument();
+
+    const ok = withAmbulance('transporting');
+    ok.assignment.hospital = { hospital_id: 'h-1', name: 'Parirenyatwa Group of Hospitals', state: 'acknowledged', bay_reserved: true };
+    act(() => sock.emit('incident:update', { event: 'hospital_bay_reserved', incident: ok }));
+    expect(await screen.findByText('bay ready')).toBeInTheDocument();
+    expect(screen.queryByTestId('hospital-diverted')).not.toBeInTheDocument();
+  });
+});

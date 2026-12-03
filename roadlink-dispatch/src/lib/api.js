@@ -38,6 +38,19 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     return data;
   }
 
+  // Files that need the login token (a scene photo, a CSV export) cannot be a plain link: fetch them as a Blob.
+  async function fetchBlob(path, failMessage) {
+    const token = getToken();
+    let res;
+    try {
+      res = await doFetch(`${baseUrl}/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'Cannot reach the RoadLink server. Check the connection.');
+    }
+    if (!res.ok) throw new ApiError(res.status, 'ERROR', failMessage);
+    return res.blob();
+  }
+
   return {
     login: (identifier, password) => request('POST', '/auth/login', { identifier, password }),
     changePassword: (current_password, new_password) => request('POST', '/auth/change-password', { current_password, new_password }),
@@ -54,17 +67,14 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     close: (id, outcome, note) => request('POST', `/incidents/${id}/close`, { outcome, ...(note ? { note } : {}) }),
     createReport: (report) => request('POST', '/incidents', report),
     // The scene photo needs the login token, so it cannot be a plain <img src>: fetch it and hand back a Blob.
-    photo: async (id) => {
-      const token = getToken();
-      let res;
-      try {
-        res = await doFetch(`${baseUrl}/api/v1/incidents/${id}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      } catch {
-        throw new ApiError(0, 'NETWORK', 'Cannot reach the RoadLink server. Check the connection.');
-      }
-      if (!res.ok) throw new ApiError(res.status, 'ERROR', 'Photo not available');
-      return res.blob();
-    },
+    photo: (id) => fetchBlob(`/incidents/${id}/photo`, 'Photo not available'),
+    // More crews for one incident, once the first (lead) ambulance is assigned. No ambulanceId: the nearest free one.
+    addAmbulance: (id, ambulanceId) => request('POST', `/incidents/${id}/ambulances`, ambulanceId ? { ambulance_id: ambulanceId } : {}),
+    releaseAmbulance: (id, ambulanceId) => request('DELETE', `/incidents/${id}/ambulances/${ambulanceId}`),
+    // ---- analytics (dispatchers and administrators)
+    responseTimes: (fromIso) => request('GET', `/analytics/response-times?from=${encodeURIComponent(fromIso)}`),
+    incidentsCsv: (fromIso) => fetchBlob(`/analytics/incidents.csv?from=${encodeURIComponent(fromIso)}`, 'Export failed'),
+    hotspots: (days = 90) => request('GET', `/analytics/hotspots?days=${days}`).then((r) => r.hotspots),
     // ---- administration (administrator accounts only). ?all=1 includes switched-off records.
     adminUsers: () => request('GET', '/admin/users').then((r) => r.users),
     createUser: (body) => request('POST', '/admin/users', body),

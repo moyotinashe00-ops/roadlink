@@ -11,6 +11,9 @@ const LABELS = {
   hospital_reassigned: 'Hospital changed', police_escalated: 'Police: next unit alerted', police_assigned: 'Police unit assigned',
   police_unresponsive: 'No police response', incident_closed_no_transport: 'Closed: no transport', hospital_acknowledged: 'Hospital acknowledged', patient_admitted: 'Patient admitted',
   incident_closed_completed: 'Closed', incident_closed_false_alarm: 'Closed — false alarm', incident_closed_cancelled: 'Closed — cancelled',
+  hospital_bay_reserved: 'Trauma bay held', hospital_diverted: 'Hospital could not take the patient',
+  extra_ambulance_assigned: 'Another ambulance sent', extra_ambulance_released: 'Extra ambulance stood down',
+  ambulance_unassigned_alert: 'No ambulance yet: dispatch warned',
 };
 
 export default function TimelineDrawer({ api, incident, onClose }) {

@@ -66,7 +66,24 @@ class AmbulanceAssignment {
   final String? state; // assigned | enRoute | onScene | transporting | arrived
   final int? etaMinutes;
   final DateTime? assignedAt;
-  const AmbulanceAssignment({required this.ambulanceId, required this.plate, this.state, this.etaMinutes, this.assignedAt});
+
+  /// 'road' when the ETA came from a road route, 'estimate' when it is the straight-line estimate.
+  final String etaSource;
+
+  /// 'lead' for the first crew sent, 'additional' for further crews sent to the same incident.
+  final String role;
+  const AmbulanceAssignment({
+    required this.ambulanceId,
+    required this.plate,
+    this.state,
+    this.etaMinutes,
+    this.assignedAt,
+    this.etaSource = 'estimate',
+    this.role = 'lead',
+  });
+
+  bool get isAdditional => role == 'additional';
+  bool get etaIsEstimate => etaSource != 'road';
 
   factory AmbulanceAssignment.fromJson(Map<String, dynamic> j) => AmbulanceAssignment(
         ambulanceId: j['ambulance_id'] as String,
@@ -74,20 +91,39 @@ class AmbulanceAssignment {
         state: j['state'] as String?,
         etaMinutes: _i(j['eta_minutes']),
         assignedAt: _dt(j['assigned_at']),
+        etaSource: (j['eta_source'] as String?) ?? 'estimate',
+        role: (j['role'] as String?) ?? 'lead',
       );
 }
 
 class HospitalAssignment {
   final String hospitalId;
   final String name;
-  final String? state; // notified | acknowledged | admitted
+  final String? state; // notified | acknowledged | admitted | diverted
   final int? etaMinutes;
   final String? phone;
   final double? lat;
   final double? lng;
-  const HospitalAssignment({required this.hospitalId, required this.name, this.state, this.etaMinutes, this.phone, this.lat, this.lng});
+
+  /// The hospital is holding a trauma bay for this patient.
+  final bool bayReserved;
+
+  /// Why the hospital turned the patient away, when [state] is 'diverted'.
+  final String? note;
+  const HospitalAssignment({
+    required this.hospitalId,
+    required this.name,
+    this.state,
+    this.etaMinutes,
+    this.phone,
+    this.lat,
+    this.lng,
+    this.bayReserved = false,
+    this.note,
+  });
 
   bool get hasLocation => lat != null && lng != null;
+  bool get isDiverted => state == 'diverted';
 
   factory HospitalAssignment.fromJson(Map<String, dynamic> j) => HospitalAssignment(
         hospitalId: j['hospital_id'] as String,
@@ -97,6 +133,8 @@ class HospitalAssignment {
         phone: j['phone'] as String?,
         lat: _d(j['lat']),
         lng: _d(j['lng']),
+        bayReserved: j['bay_reserved'] == true,
+        note: j['note'] as String?,
       );
 }
 
@@ -149,6 +187,12 @@ class Incident {
   final HospitalAssignment? hospital;
   final PatientVitals? latestVitals; // only sent to dispatch, the assigned crew and the receiving hospital
 
+  /// When this crew is an additional ambulance, the first crew sent (for the crews to coordinate).
+  final AmbulanceAssignment? leadAmbulance;
+
+  /// Further crews sent to the same incident (beyond the lead one).
+  final List<AmbulanceAssignment> extraAmbulances;
+
   const Incident({
     required this.id,
     required this.referenceNumber,
@@ -168,6 +212,8 @@ class Incident {
     this.ambulance,
     this.hospital,
     this.latestVitals,
+    this.leadAmbulance,
+    this.extraAmbulances = const [],
   });
 
   /// Police-confirmed count wins over the citizen's estimate.
@@ -182,6 +228,8 @@ class Incident {
     final am = sub('ambulance');
     final h = sub('hospital');
     final vit = (j['latest_vitals'] as Map?)?.cast<String, dynamic>();
+    final lead = sub('lead_ambulance');
+    final extras = (a['extra_ambulances'] as List?) ?? const [];
     return Incident(
       id: j['id'] as String,
       referenceNumber: (j['reference_number'] as String?) ?? '',
@@ -201,6 +249,11 @@ class Incident {
       ambulance: am == null ? null : AmbulanceAssignment.fromJson(am),
       hospital: h == null ? null : HospitalAssignment.fromJson(h),
       latestVitals: vit == null ? null : PatientVitals.fromJson(vit),
+      leadAmbulance: lead == null ? null : AmbulanceAssignment.fromJson(lead),
+      extraAmbulances: [
+        for (final e in extras)
+          if (e is Map) AmbulanceAssignment.fromJson(e.cast<String, dynamic>()),
+      ],
     );
   }
 }

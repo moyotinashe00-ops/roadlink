@@ -33,11 +33,11 @@ export default function Board({ api, baseUrl, session, onLogout }) {
     },
   });
 
-  useEffect(() => {
-    api.hospitals()
-      .then((list) => setHospital(list.find((h) => h.id === session.user.hospital_id) || null))
-      .catch((e) => setToast(e.message));
-  }, [api, session.user.hospital_id]);
+  const loadHospital = useRef(null);
+  loadHospital.current = () => api.hospitals()
+    .then((list) => setHospital(list.find((h) => h.id === session.user.hospital_id) || null))
+    .catch((e) => setToast(e.message));
+  useEffect(() => { loadHospital.current(); }, [api, session.user.hospital_id]);
 
   const groups = useMemo(() => groupBoard(board.incidents), [board.incidents]);
 
@@ -45,15 +45,21 @@ export default function Board({ api, baseUrl, session, onLogout }) {
     document.title = groups.incoming.length ? `(${groups.incoming.length}) Incoming — RoadLink Hospital` : 'RoadLink Hospital';
   }, [groups.incoming.length]);
 
-  async function act(fn, id) {
+  // Holding or giving back a bay changes the free count, so the capacity panel is reloaded after every action.
+  async function act(fn, id, done) {
     setBusyId(id);
-    try { await fn(id); await refresh(); } catch (e) { setToast(e.message); } finally { setBusyId(null); }
+    try { await fn(); await refresh(); loadHospital.current(); if (done) setToast(done); } catch (e) { setToast(e.message); } finally { setBusyId(null); }
   }
 
   const card = (i, idx) => (
     <IncidentCard
       key={i.id} incident={i} index={idx} now={now} isNew={newIds.has(i.id)} busy={busyId === i.id}
-      onAcknowledge={(id) => act(api.acknowledge, id)} onAdmit={(id) => act(api.admit, id)} onTimeline={setTimelineFor}
+      freeBays={hospital ? hospital.trauma_bays_free : undefined}
+      onAcknowledge={(id, reserve) => act(() => api.acknowledge(id, reserve), id)}
+      onAdmit={(id) => act(() => api.admit(id), id)}
+      onReserveBay={(id) => act(() => api.reserveBay(id), id)}
+      onDivert={(id, reason) => act(() => api.divert(id, reason), id, `${i.reference_number}: dispatch has been told you cannot take this patient.`)}
+      onTimeline={setTimelineFor}
     />
   );
 

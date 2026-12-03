@@ -43,7 +43,11 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     changePassword: (current_password, new_password) => request('POST', '/auth/change-password', { current_password, new_password }),
     listIncidents: (status = 'all', limit = 100) => request('GET', `/incidents?status=${status}&limit=${limit}`).then((r) => r.incidents),
     timeline: (id) => request('GET', `/incidents/${id}/timeline`).then((r) => r.timeline),
-    acknowledge: (id) => request('POST', `/incidents/${id}/hospital/acknowledge`),
+    // reserveBay: also take one trauma bay off the free count for this patient (given back if they never arrive).
+    acknowledge: (id, reserveBay = false) => request('POST', `/incidents/${id}/hospital/acknowledge`, reserveBay ? { reserve_bay: true } : undefined),
+    reserveBay: (id) => request('POST', `/incidents/${id}/hospital/reserve-bay`),
+    // The hospital cannot take this patient; dispatch is told at once to choose another hospital.
+    divert: (id, reason) => request('POST', `/incidents/${id}/hospital/divert`, { reason }),
     admit: (id) => request('POST', `/incidents/${id}/hospital/admit`),
     hospitals: () => request('GET', '/hospitals').then((r) => r.hospitals),
     updateCapacity: (trauma_bays_free, trauma_bays_total) =>

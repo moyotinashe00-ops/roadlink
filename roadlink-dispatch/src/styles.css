@@ -170,7 +170,18 @@ input[type='radio'], input[type='checkbox'] { width: auto; accent-color: var(--l
 .rec small { display: block; }
 .rec__nums { display: grid; text-align: right; font: 500 0.82rem var(--mono); color: var(--muted); }
 .tag { display: inline-block; margin-top: 0.2rem; font: 600 0.66rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 0.05rem 0.35rem; border: 1.5px solid currentColor; }
-.tag--warn { color: var(--yellow); } .tag--bad { color: var(--vermilion); }
+.tag--warn { color: var(--yellow); } .tag--bad { color: var(--vermilion); } .tag--ok { color: var(--green); }
+
+/* additional ambulances on one incident */
+.crews { list-style: none; margin: 0.5rem 0; padding: 0 0 0 0.8rem; border-left: 4px solid var(--lime-dim); display: grid; gap: 0.4rem; }
+.assigned--extra strong { font-size: 1.15rem; }
+.assigned--extra .btn { margin-left: auto; padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+
+/* map button: black spots */
+.map-toggle { font: 700 0.85rem var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); background: var(--ink-2);
+  border: 2px solid var(--line); padding: 0.4rem 0.7rem; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); transition: transform 0.12s ease; }
+.map-toggle:hover { transform: translate(-1px, -1px); border-color: var(--text); }
+.map-toggle--on { background: var(--stripe-red); color: var(--text); border-color: var(--vermilion); text-shadow: 0 1px 2px var(--ink); }
 .timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--line); display: grid; gap: 0.8rem; }
 .timeline li { position: relative; display: grid; grid-template-columns: 54px 1fr; gap: 0.6rem; }
 .timeline li::before { content: ''; position: absolute; left: calc(-1rem - 5px); top: 0.35rem; width: 8px; height: 8px; background: var(--lime); transform: rotate(45deg); }
@@ -218,6 +229,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .admin h3 { font-size: 1.2rem; letter-spacing: 0.16em; color: var(--muted); margin-bottom: 0.6rem; }
 .admin__bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .admin__bar h2 { margin: 0; }
+.admin__tools { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
+.adm-table--times td:nth-child(n+2), .adm-table--times th:nth-child(n+2) { text-align: right; font-family: var(--mono); }
+.adm-table--times td b { color: var(--lime); }
 .field--inline { display: flex; align-items: center; gap: 0.6rem; }
 select { font: 500 1rem var(--body); padding: 0.55rem 0.7rem; background: var(--ink); color: var(--text); border: 2px solid var(--line); border-radius: 2px; }
 select:focus { outline: none; border-color: var(--lime); }

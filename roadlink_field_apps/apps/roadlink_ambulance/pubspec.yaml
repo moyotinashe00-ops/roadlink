@@ -12,8 +12,8 @@ dependencies:
   google_fonts: ^6.2.1
   roadlink_shared:
     path: ../../packages/roadlink_shared
-  # Required by the FlutterFire-generated lib/firebase_options.dart. Push notifications are not wired in yet
-  # (no Firebase.initializeApp call), so this only makes that file compile.
+  # Firebase starts in main.dart (lib/firebase_options.dart comes from `flutterfire configure`). Push alerts are
+  # registered after sign-in by roadlink_shared's PushService; tapping one opens its incident.
   firebase_core: ^5.0.0
 
 dev_dependencies:

@@ -30,6 +30,7 @@ class FieldController extends ChangeNotifier {
     );
     // Push needs Firebase to have started (the app decides that, see enablePush). A test can inject its own.
     _push = push ?? (enablePush ? PushService(register: api.registerPushToken, clear: api.clearPushToken) : null);
+    _openedSub = _push?.openedIncidents.listen((id) => unawaited(_openFromAlert(id)));
   }
 
   final FieldRole role;
@@ -57,6 +58,35 @@ class FieldController extends ChangeNotifier {
   bool _disposed = false;
 
   final StreamController<Incident> _alerts = StreamController<Incident>.broadcast();
+  final StreamController<String> _openRequests = StreamController<String>.broadcast();
+  StreamSubscription<String>? _openedSub;
+  String? _pendingOpen;
+
+  /// Fires with an incident id when the user tapped a push alert for it. The home screen opens that incident.
+  Stream<String> get openRequests => _openRequests.stream;
+
+  /// An alert tapped before the home screen was listening (the app was launched by it). Returns it once.
+  String? takePendingOpen() {
+    final id = _pendingOpen;
+    _pendingOpen = null;
+    return id;
+  }
+
+  /// The app was asleep, so its list may be out of date: reload first, then ask the home screen to open it.
+  Future<void> _openFromAlert(String id) async {
+    if (!signedIn) return;
+    try {
+      await refresh();
+    } catch (_) {
+      // Offline: open whatever this device already knows.
+    }
+    if (_disposed) return;
+    if (_openRequests.hasListener) {
+      _openRequests.add(id);
+    } else {
+      _pendingOpen = id;
+    }
+  }
 
   /// Fires when an incident appears that was not on this device before (a new alert / job).
   Stream<Incident> get alerts => _alerts.stream;
@@ -317,6 +347,8 @@ class FieldController extends ChangeNotifier {
     _disposed = true;
     _teardown();
     _alerts.close();
+    _openedSub?.cancel();
+    _openRequests.close();
     api.close();
     super.dispose();
   }

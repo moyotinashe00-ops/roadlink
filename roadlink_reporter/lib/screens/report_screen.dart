@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/incident.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/report_queue.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hud_background.dart';
 import '../widgets/severity_selector.dart';
@@ -140,8 +141,42 @@ class _ReportScreenState extends State<ReportScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      _showFallbackDialog(error.message);
+      if (error.retryable) {
+        // No signal or the server is down: keep the report on the phone and send it as soon as possible.
+        await reportQueue.add(draft);
+        if (!mounted) return;
+        await _showQueuedDialog(hasPhoto: draft.photoBytes != null);
+        if (mounted) Navigator.of(context).pop();
+      } else {
+        _showFallbackDialog(error.message);
+      }
     }
+  }
+
+  Future<void> _showQueuedDialog({required bool hasPhoto}) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Saved — will send when there is signal'),
+        content: Text(
+          'There is no connection right now. Your report is saved on this phone and will be sent automatically '
+          'as soon as the network is back.${hasPhoto ? ' The photo could not be kept; the report will go without it.' : ''}\n\n'
+          'If someone is badly hurt, call dispatch now.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              final uri = Uri(scheme: 'tel', path: '999');
+              if (await canLaunchUrl(uri)) await launchUrl(uri);
+            },
+            child: const Text('CALL DISPATCH'),
+          ),
+        ],
+      ),
+    );
   }
 
   // Implements CIT-08's intent through channel redundancy rather than

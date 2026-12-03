@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AMBULANCE_STATE, COMMITTED, HOSPITAL_STATE, POLICE_STATE, SEVERITY, STATUS, ageLabel, clock, distanceLabel, minutesLabel, vitalsRows,
+  AMBULANCE_STATE, COMMITTED, HOSPITAL_STATE, POLICE_STATE, SEVERITY, STATUS, ageLabel, clock, distanceLabel, etaLabel, minutesLabel, vitalsRows,
 } from '../lib/format.js';
 
 const eventLabel = (e) => {
@@ -75,6 +75,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
   const [busy, setBusy] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [choosingPolice, setChoosingPolice] = useState(false);
+  const [adding, setAdding] = useState(false); // choosing an additional ambulance
   const [breakdown, setBreakdown] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
 
@@ -82,16 +83,20 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
     try { setRecs(await api.recommendations(incident.id)); } catch (e) { onError(e); }
   }, [api, incident.id, onError]);
 
-  useEffect(() => { setReplacing(false); setBreakdown(false); setShowTimeline(false); setChoosingPolice(false); }, [incident.id]);
-  useEffect(() => { if (open) loadRecs(); else setRecs(null); }, [open, incident.id, ambId, hospId, policeId, loadRecs]);
+  const extras = a.extra_ambulances || [];
+  useEffect(() => { setReplacing(false); setBreakdown(false); setShowTimeline(false); setChoosingPolice(false); setAdding(false); }, [incident.id]);
+  useEffect(() => { if (open) loadRecs(); else setRecs(null); }, [open, incident.id, ambId, hospId, policeId, extras.length, loadRecs]);
 
   async function act(fn) {
     setBusy(true);
-    try { onUpdated(await fn()); setReplacing(false); setBreakdown(false); setChoosingPolice(false); } catch (e) { onError(e); } finally { setBusy(false); }
+    try { onUpdated(await fn()); setReplacing(false); setBreakdown(false); setChoosingPolice(false); setAdding(false); } catch (e) { onError(e); } finally { setBusy(false); }
   }
   const assignAmbulance = (ambulanceId) => act(() => api.assignAmbulance(incident.id, { ambulanceId, force: committed }));
   const assignPolice = (policeUnitId) => act(() => api.assignPolice(incident.id, policeUnitId));
   const assignHospital = (hospitalId) => act(() => api.assignHospital(incident.id, hospitalId));
+  const addAmbulance = (ambulanceId) => act(() => api.addAmbulance(incident.id, ambulanceId));
+  const releaseAmbulance = (ambulanceId) => act(() => api.releaseAmbulance(incident.id, ambulanceId));
+  const diverted = a.hospital?.state === 'diverted';
 
   const choosingAmbulance = open && (!a.ambulance || replacing);
   const blocked = busy || (committed && !breakdown);
@@ -153,7 +158,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
                     <div><strong>{p.name}</strong>
                       {!p.is_available && <span className="tag tag--warn">busy</span>}
                       {p.location_stale && <span className="tag tag--warn">old position</span>}</div>
-                    <div className="rec__nums"><span>{distanceLabel(p.distance_m)}</span><span>{p.eta_minutes} min</span></div>
+                    <div className="rec__nums"><span>{distanceLabel(p.distance_m)}</span><span>{etaLabel(p.eta_minutes, p.eta_source)}</span></div>
                     <button className="btn" disabled={busy} onClick={() => assignPolice(p.id)}>Alert</button>
                   </li>
                 ))}
@@ -170,8 +175,50 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
           <p className="assigned">
             <strong>{a.ambulance.plate_number}</strong>
             <span className="state">{AMBULANCE_STATE[a.ambulance.state] || a.ambulance.state}</span>
-            {a.ambulance.eta_minutes != null && a.ambulance.state !== 'arrived' && <span className="eta">ETA {a.ambulance.eta_minutes} min</span>}
+            {a.ambulance.eta_minutes != null && a.ambulance.state !== 'arrived' && <span className="eta">ETA {etaLabel(a.ambulance.eta_minutes, a.ambulance.eta_source)}</span>}
           </p>
+        )}
+        {extras.length > 0 && (
+          <ul className="crews" aria-label="Additional ambulances">
+            {extras.map((x) => (
+              <li key={x.ambulance_id} className="assigned assigned--extra">
+                <strong>{x.plate_number}</strong>
+                <span className="state">{AMBULANCE_STATE[x.state] || x.state}</span>
+                {x.eta_minutes != null && !COMMITTED.includes(x.state) && <span className="eta">ETA {etaLabel(x.eta_minutes, x.eta_source)}</span>}
+                {open && !['transporting', 'arrived'].includes(x.state) && (
+                  <button className="btn btn--ghost" disabled={busy} onClick={() => releaseAmbulance(x.ambulance_id)}>Stand down</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {open && a.ambulance && !replacing && !adding && (
+          <button className="btn btn--ghost" data-testid="add-ambulance" onClick={() => setAdding(true)}>
+            + Send another ambulance{incident.victim_count > 1 ? ` (${incident.victim_count} patients)` : ''}
+          </button>
+        )}
+        {adding && (
+          <>
+            <div className="recs__top">
+              <span className="muted">Another crew, closest first</span>
+              <button className="btn btn--primary" disabled={busy} onClick={() => addAmbulance(undefined)}>Send nearest</button>
+            </div>
+            {!recs ? <p className="muted">Loading&hellip;</p> : recs.ambulances.length === 0 ? (
+              <p className="warn">No other ambulance is available right now.</p>
+            ) : (
+              <ul className="recs">
+                {recs.ambulances.map((r) => (
+                  <li key={r.id} className="rec">
+                    <div><strong>{r.plate_number}</strong><small>{r.provider}</small>
+                      {r.location_stale && <span className="tag tag--warn">old position</span>}</div>
+                    <div className="rec__nums"><span>{distanceLabel(r.distance_m)}</span><span>{etaLabel(r.eta_minutes, r.eta_source)}</span></div>
+                    <button className="btn" disabled={busy} onClick={() => addAmbulance(r.id)}>Send</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button className="btn btn--ghost" onClick={() => setAdding(false)}>Cancel</button>
+          </>
         )}
         {choosingAmbulance && (
           <>
@@ -193,7 +240,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
                   <li key={r.id} className="rec">
                     <div><strong>{r.plate_number}</strong><small>{r.provider}</small>
                       {r.location_stale && <span className="tag tag--warn">old position</span>}</div>
-                    <div className="rec__nums"><span>{distanceLabel(r.distance_m)}</span><span>{r.eta_minutes} min</span></div>
+                    <div className="rec__nums"><span>{distanceLabel(r.distance_m)}</span><span>{etaLabel(r.eta_minutes, r.eta_source)}</span></div>
                     <button className="btn" disabled={blocked} onClick={() => assignAmbulance(r.id)}>Assign</button>
                   </li>
                 ))}
@@ -204,12 +251,18 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
         )}
       </Section>
 
-      <Section title="Hospital" tone={a.hospital ? 'ok' : (open && a.ambulance ? 'bad' : undefined)}>
+      <Section title="Hospital" tone={a.hospital && !diverted ? 'ok' : (open && a.ambulance ? 'bad' : undefined)}>
         {a.hospital && (
           <p className="assigned">
             <strong>{a.hospital.name}</strong>
             <span className="state">{HOSPITAL_STATE[a.hospital.state] || a.hospital.state}</span>
+            {a.hospital.bay_reserved && <span className="tag tag--ok">bay ready</span>}
             {a.hospital.phone && <a className="eta" href={`tel:${a.hospital.phone.replace(/\s/g, '')}`}>{a.hospital.phone}</a>}
+          </p>
+        )}
+        {open && diverted && (
+          <p className="warn" role="alert" data-testid="hospital-diverted">
+            {a.hospital.name} cannot take this patient{a.hospital.note ? `: ${a.hospital.note}` : ''}. Choose another hospital below.
           </p>
         )}
         {open && !a.ambulance && <p className="muted">Assign an ambulance first; the hospital ETA depends on it.</p>}
@@ -224,7 +277,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
                       <small>{h.trauma_bays_free} of {h.trauma_bays_total} trauma bays free</small>
                       {!h.has_capacity && <span className="tag tag--bad">full</span>}
                       {h.capacity_stale && <span className="tag tag--warn" title="The hospital has not confirmed its bay count recently">numbers {minutesLabel(h.capacity_age_min)} old: phone to confirm</span>}</div>
-                    <div className="rec__nums"><span>{distanceLabel(h.distance_m)}</span><span>{h.eta_minutes} min</span></div>
+                    <div className="rec__nums"><span>{distanceLabel(h.distance_m)}</span><span>{etaLabel(h.eta_minutes, h.eta_source)}</span></div>
                     <button className="btn" disabled={busy} onClick={() => assignHospital(h.id)}>Assign</button>
                   </li>
                 ))}

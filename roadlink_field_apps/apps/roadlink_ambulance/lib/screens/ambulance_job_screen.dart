@@ -91,7 +91,7 @@ class _JobView extends StatelessWidget {
     final heading = state == 'transporting' || state == 'arrived';
 
     // Where "navigate" points: the scene until the patient is loaded, then the hospital.
-    final toHospital = heading && hospital != null && hospital.hasLocation;
+    final toHospital = heading && hospital != null && hospital.hasLocation && !hospital.isDiverted;
 
     return Scaffold(
       appBar: AppBar(
@@ -122,7 +122,19 @@ class _JobView extends StatelessWidget {
                   SeverityBadge(incident.severity),
                 ],
               ),
-              if (incident.isApproximate) _Callout('Location is approximate (USSD report near "${incident.locationLabel ?? 'an area'}"). Dispatch is confirming the exact spot.', AppColors.amber),
+              if (incident.isApproximate) _Callout('Location is approximate (reported by phone near "${incident.locationLabel ?? 'an area'}"). Dispatch is confirming the exact spot.', AppColors.amber),
+              if (amb != null && amb.isAdditional)
+                _Callout(
+                  'You are an additional ambulance. Lead crew: ${incident.leadAmbulance?.plate ?? 'another ambulance'}'
+                  '${incident.leadAmbulance?.state != null ? ' (${jobStateLabel(incident.leadAmbulance!.state).toLowerCase()})' : ''}.',
+                  const Color(0xFF4C8DFF),
+                )
+              else if (incident.extraAmbulances.isNotEmpty)
+                _Callout(
+                  '${incident.extraAmbulances.length} more ambulance${incident.extraAmbulances.length == 1 ? '' : 's'} sent: '
+                  '${incident.extraAmbulances.map((e) => '${e.plate} (${jobStateLabel(e.state).toLowerCase()})').join(', ')}.',
+                  const Color(0xFF4C8DFF),
+                ),
               if (incident.hazardNotes != null) _Callout('HAZARD: ${incident.hazardNotes}', AppColors.amber),
               if (incident.police?.state == 'onScene' || incident.police?.state == 'cleared')
                 _Callout('Police are on scene (${incident.police!.name}).', const Color(0xFF4C8DFF)),
@@ -195,6 +207,14 @@ class _HospitalBlock extends StatelessWidget {
         heading ? AppColors.alert : AppColors.textMuted,
       );
     }
+    if (h.isDiverted) {
+      // The hospital turned the patient away: do not drive there. Dispatch has been told and is choosing another.
+      return _Callout(
+        '${h.name.toUpperCase()} CANNOT TAKE THE PATIENT${h.note != null ? ': ${h.note}' : ''}. '
+        'Dispatch is choosing another hospital. Call dispatch if you are already moving.',
+        AppColors.alert,
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.safe.withValues(alpha: 0.5))),
@@ -211,8 +231,20 @@ class _HospitalBlock extends StatelessWidget {
               ],
             ),
           ),
-          Text(h.state == 'acknowledged' ? 'Preparing' : h.state == 'admitted' ? 'Admitted' : 'Notified',
-              style: GoogleFonts.ibmPlexSans(color: AppColors.safe, fontSize: 13)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(h.state == 'acknowledged' ? 'Preparing' : h.state == 'admitted' ? 'Admitted' : 'Notified',
+                  style: GoogleFonts.ibmPlexSans(color: AppColors.safe, fontSize: 13)),
+              if (h.bayReserved)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  color: AppColors.safe,
+                  child: Text('BAY READY', style: RoadLinkFonts.display(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black)),
+                ),
+            ],
+          ),
         ],
       ),
     );

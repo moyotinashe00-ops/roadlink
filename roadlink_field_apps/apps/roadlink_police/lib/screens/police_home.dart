@@ -40,11 +40,28 @@ class _PoliceHomeState extends State<PoliceHome> {
   void initState() {
     super.initState();
     _alertSub = c.alerts.listen(_onAlert);
+    // A tapped push alert opens its incident straight away, including the one that launched the app.
+    _openSub = c.openRequests.listen(_openFromAlert);
+    final pending = c.takePendingOpen();
+    if (pending != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openFromAlert(pending));
+  }
+
+  StreamSubscription<String>? _openSub;
+
+  void _openFromAlert(String id) {
+    if (!mounted) return;
+    if (c.incident(id) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That alert is no longer active: it was closed or passed to another unit.')));
+      return;
+    }
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _open(id);
   }
 
   @override
   void dispose() {
     _alertSub?.cancel();
+    _openSub?.cancel();
     super.dispose();
   }
 

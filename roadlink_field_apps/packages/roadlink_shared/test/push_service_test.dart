@@ -27,6 +27,15 @@ class FakeSource implements PushSource {
 
   @override
   Stream<String> get tokenRefreshes => refreshes.stream;
+
+  final opened = StreamController<String>.broadcast();
+  String? launchedBy;
+
+  @override
+  Stream<String> get openedIncidentIds => opened.stream;
+
+  @override
+  Future<String?> initialIncidentId() async => launchedBy;
 }
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
@@ -129,6 +138,39 @@ void main() {
       await push.start();
       await push.stop(); // must complete normally
       expect(push.active, isFalse);
+    });
+  });
+
+  group('tapping a push alert', () {
+    test('reads the incident id from the push data', () {
+      expect(incidentIdOf({'incident_id': 'abc', 'type': 'job_assigned'}), 'abc');
+      expect(incidentIdOf({'type': 'job_assigned'}), isNull);
+      expect(incidentIdOf({'incident_id': ''}), isNull);
+    });
+
+    test('the alert that launched the app and later taps both reach openedIncidents', () async {
+      final source = FakeSource()..launchedBy = 'inc-launch';
+      final push = PushService(register: (_) async {}, source: source);
+      final seen = <String>[];
+      push.openedIncidents.listen(seen.add);
+      expect(await push.start(), isTrue);
+      await settle();
+      expect(seen, ['inc-launch']);
+      source.opened.add('inc-2');
+      await settle();
+      expect(seen, ['inc-launch', 'inc-2']);
+    });
+
+    test('after sign-out, taps are no longer followed', () async {
+      final source = FakeSource();
+      final push = PushService(register: (_) async {}, source: source);
+      final seen = <String>[];
+      push.openedIncidents.listen(seen.add);
+      await push.start();
+      await push.stop(tellServer: false);
+      source.opened.add('inc-3');
+      await settle();
+      expect(seen, isEmpty);
     });
   });
 }

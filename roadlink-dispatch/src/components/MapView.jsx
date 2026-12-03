@@ -21,18 +21,36 @@ const fleetIcon = (kind, available, stale) => L.divIcon({
  * Live map: incidents (coloured by severity), ambulances and police units, and a pin the dispatcher drops
  * when entering a phoned-in report. All state comes from props; the map only draws it.
  */
-export default function MapView({ incidents, fleet, selectedId, onSelect, pickMode, picked, onPick }) {
+/** Black-spot colour: weighted score (a death counts 5, critical 3, serious 2, minor 1). */
+const spotColour = (score) => (score >= 10 ? '#ff4b1f' : score >= 5 ? '#ffc21a' : '#d7ff3a');
+
+export default function MapView({ incidents, fleet, selectedId, onSelect, pickMode, picked, onPick, hotspots = null, onToggleHotspots }) {
   const host = useRef(null);
   const map = useRef(null);
   const layers = useRef({});
   const fitted = useRef(false);
   const handlers = useRef({});
-  handlers.current = { onSelect, onPick, pickMode };
+  handlers.current = { onSelect, onPick, pickMode, onToggleHotspots };
+  const toggleButton = useRef(null);
 
   useEffect(() => {
     const m = L.map(host.current, { center: HARARE, zoom: 12, zoomControl: true });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(m);
-    layers.current = { incidents: L.layerGroup().addTo(m), fleet: L.layerGroup().addTo(m), picked: L.layerGroup().addTo(m) };
+    layers.current = { hotspots: L.layerGroup().addTo(m), incidents: L.layerGroup().addTo(m), fleet: L.layerGroup().addTo(m), picked: L.layerGroup().addTo(m) };
+    // A map button that shows where crashes keep happening (the last 90 days).
+    const Toggle = L.Control.extend({
+      onAdd() {
+        const b = L.DomUtil.create('button', 'map-toggle');
+        b.type = 'button';
+        b.textContent = 'Black spots';
+        b.setAttribute('aria-pressed', 'false');
+        L.DomEvent.disableClickPropagation(b);
+        L.DomEvent.on(b, 'click', () => handlers.current.onToggleHotspots && handlers.current.onToggleHotspots());
+        toggleButton.current = b;
+        return b;
+      },
+    });
+    new Toggle({ position: 'topright' }).addTo(m);
     m.on('click', (e) => { if (handlers.current.pickMode) handlers.current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng }); });
     map.current = m;
     return () => { m.remove(); map.current = null; };
@@ -67,6 +85,26 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
     draw(fleet.ambulances, 'ambulance');
     draw(fleet.police, 'police');
   }, [fleet]);
+
+  useEffect(() => {
+    const g = layers.current.hotspots;
+    if (!g) return;
+    g.clearLayers();
+    if (toggleButton.current) {
+      toggleButton.current.setAttribute('aria-pressed', hotspots ? 'true' : 'false');
+      toggleButton.current.classList.toggle('map-toggle--on', !!hotspots);
+    }
+    (hotspots || []).forEach((s) => {
+      const colour = spotColour(s.score);
+      const c = L.circle([s.lat, s.lng], {
+        radius: Math.min(900, 150 + 60 * s.count), color: colour, weight: 2, fillColor: colour, fillOpacity: 0.18, dashArray: '4 4',
+        interactive: true, bubblingMouseEvents: false,
+      });
+      const worst = [s.fatal && `${s.fatal} fatal`, s.critical && `${s.critical} critical`, s.serious && `${s.serious} serious`].filter(Boolean).join(', ');
+      c.bindTooltip(tip(`${s.count} crashes here in 90 days${worst ? ` (${worst})` : ''}; last ${new Date(s.last_at).toLocaleDateString()}`));
+      c.addTo(g);
+    });
+  }, [hotspots]);
 
   useEffect(() => {
     const g = layers.current.picked;

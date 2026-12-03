@@ -10,7 +10,11 @@ import '../models/incident.dart';
 
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+
+  /// True when trying again later may work: no signal, a timeout, or the server itself failing (5xx).
+  /// False when the server refused the request (4xx): sending it again would be refused again.
+  final bool retryable;
+  ApiException(this.message, {this.retryable = false});
 
   @override
   String toString() => message;
@@ -159,12 +163,12 @@ class ApiService {
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      throw ApiException('RoadLink Core did not respond in time.');
+      throw ApiException('RoadLink Core did not respond in time.', retryable: true);
     } on http.ClientException catch (error) {
-      throw ApiException('RoadLink Core request failed: $error');
+      throw ApiException('RoadLink Core request failed: $error', retryable: true);
     } on Exception catch (error) {
       // On phones a network failure is a SocketException from dart:io, which does not exist in a browser.
-      throw ApiException('Could not connect to RoadLink Core: $error');
+      throw ApiException('Could not connect to RoadLink Core: $error', retryable: true);
     }
   }
 
@@ -202,7 +206,7 @@ class ApiService {
 
   Incident _decodeIncident(http.Response response, String operation) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(_failureMessage(response, operation));
+      throw ApiException(_failureMessage(response, operation), retryable: response.statusCode >= 500);
     }
     try {
       final decoded = jsonDecode(response.body);

@@ -20,37 +20,82 @@ function Kpi({ label, value }) {
   return <div className="kpi"><span>{label}</span><b>{value}</b></div>;
 }
 
+const STAGES = {
+  report_to_police_accepted: 'Report to police accepting',
+  report_to_police_on_scene: 'Report to police on scene',
+  report_to_ambulance_assigned: 'Report to ambulance assigned',
+  ambulance_assigned_to_on_scene: 'Ambulance assigned to on scene',
+  report_to_ambulance_on_scene: 'Report to ambulance on scene',
+  report_to_hospital_admission: 'Report to hospital admission',
+};
+
 function SummaryTab({ api, onError }) {
   const [days, setDays] = useState(30);
   const [s, setS] = useState(null);
+  const [t, setT] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const fromIso = useCallback(() => new Date(Date.now() - days * 86400000).toISOString(), [days]);
   useEffect(() => {
     let cancelled = false;
-    setS(null);
-    api.summary(new Date(Date.now() - days * 86400000).toISOString()).then((r) => { if (!cancelled) setS(r); }).catch(onError);
+    setS(null); setT(null);
+    Promise.all([api.summary(fromIso()), api.responseTimes(fromIso())])
+      .then(([sum, times]) => { if (!cancelled) { setS(sum); setT(times); } }).catch(onError);
     return () => { cancelled = true; };
-  }, [api, days, onError]);
+  }, [api, fromIso, onError]);
 
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const url = URL.createObjectURL(await api.incidentsCsv(fromIso()));
+      const link = document.createElement('a');
+      link.href = url; link.download = `roadlink-incidents-last-${days}-days.csv`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { onError(e); } finally { setExporting(false); }
+  }
+
+  const eta = t && t.eta_accuracy;
   return (
     <section>
       <div className="admin__bar">
         <h2>How fast is the response?</h2>
-        <label className="field field--inline">Period
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
-          </select>
-        </label>
+        <div className="admin__tools">
+          <label className="field field--inline">Period
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
+            </select>
+          </label>
+          <button className="btn btn--ghost" disabled={exporting} onClick={exportCsv}>{exporting ? 'Exporting\u2026' : 'Download CSV'}</button>
+        </div>
       </div>
-      {!s ? <p className="muted">Loading&hellip;</p> : (
+      {!s || !t ? <p className="muted">Loading&hellip;</p> : (
         <>
           <div className="kpis">
             <Kpi label="Incidents" value={s.total_incidents} />
             <Kpi label="Closed" value={s.closed_incidents} />
-            <Kpi label="Report to police on scene" value={duration(s.avg_report_to_police_on_scene_s)} />
-            <Kpi label="Report to ambulance assigned" value={duration(s.avg_report_to_ambulance_assigned_s)} />
-            <Kpi label="Ambulance assigned to on scene" value={duration(s.avg_ambulance_assigned_to_on_scene_s)} />
-            <Kpi label="Report to hospital admission" value={duration(s.avg_report_to_hospital_admission_s)} />
+            <Kpi label="Severity corrected at scene" value={t.severity_corrected} />
+            <Kpi label="ETAs within 3 min" value={eta.within_3_min_pct == null ? 'no data yet' : `${eta.within_3_min_pct}%`} />
           </div>
-          <p className="muted">Averages of the incidents that reached each stage, measured from the time the report was received.</p>
+          <table className="adm-table adm-table--times">
+            <thead><tr><th>Stage</th><th>Median</th><th>9 in 10 within</th><th>Average</th><th>Incidents</th></tr></thead>
+            <tbody>
+              {t.intervals.map((r) => (
+                <tr key={r.key}>
+                  <td>{STAGES[r.key] || r.key}</td>
+                  <td><b>{duration(r.p50_s)}</b></td>
+                  <td>{duration(r.p90_s)}</td>
+                  <td>{duration(r.avg_s)}</td>
+                  <td>{r.n}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">
+            Measured from the audit trail, from the moment the report was received. The median is the typical case; &ldquo;9 in 10 within&rdquo;
+            is the 90th percentile, the wait the unluckiest one in ten people had.
+            {eta.n > 0 && <> Ambulance ETAs were off by {eta.mean_abs_error_min} min on average
+              ({eta.mean_error_min > 0 ? `crews arrived ${eta.mean_error_min} min later than promised` : `crews arrived ${Math.abs(eta.mean_error_min)} min earlier than promised`}, {eta.n} arrivals).</>}
+          </p>
           <div className="split">
             <div><h3>By severity</h3><ul className="plain">{s.by_severity.map((r) => <li key={r.severity}><span>{r.severity}</span><b>{r.count}</b></li>)}</ul></div>
             <div><h3>By how it was reported</h3><ul className="plain">{s.by_source.map((r) => <li key={r.source}><span>{r.source}</span><b>{r.count}</b></li>)}</ul></div>

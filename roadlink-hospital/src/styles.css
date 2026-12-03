@@ -173,6 +173,23 @@ small { color: var(--muted); }
 .capacity__stale p { margin: 0; font: 500 0.88rem var(--body); }
 .card__note { margin: 0 0 0.6rem; color: var(--text); font-size: 0.95rem; border-left: 3px solid var(--line); padding-left: 0.7rem; }
 .card__hazard { margin: 0 0 0.7rem; background: rgba(255, 194, 26, 0.12); border-left: 4px solid var(--yellow); padding: 0.5rem 0.7rem; font-size: 0.9rem; }
+.card__bay { margin: 0 0 0.7rem; padding: 0.45rem 0.7rem; font: 700 0.9rem var(--display); letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink); background: var(--stripe); text-shadow: 0 0 6px var(--lime); border: 2px solid var(--lime); }
+.btn--warn { border-color: var(--vermilion); color: var(--vermilion); }
+.btn--warn:hover:not(:disabled) { color: var(--text); border-color: var(--vermilion); box-shadow: 4px 4px 0 var(--vermilion); }
+.btn--danger { background: var(--vermilion); color: var(--ink); border-color: var(--vermilion); }
+.divert { border-top: 2px dashed var(--vermilion); padding-top: 0.7rem; display: grid; gap: 0.55rem; animation: divert-in 0.25s ease both; }
+.divert__q { margin: 0; font: 800 1.05rem var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--vermilion); }
+.divert__chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.divert .chip { font: 600 0.75rem var(--mono); letter-spacing: 0.04em; padding: 0.3rem 0.55rem; background: transparent; color: var(--muted);
+  border: 1.5px solid var(--line); cursor: pointer; transition: transform 0.12s ease, color 0.12s ease; }
+.divert .chip:hover { transform: translateY(-1px); color: var(--text); border-color: var(--text); }
+.divert .chip--on { color: var(--ink); background: var(--vermilion); border-color: var(--vermilion); }
+.divert__field { display: grid; gap: 0.25rem; font: 600 0.72rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.divert__field input { font: 500 1rem var(--body); color: var(--text); background: var(--ink); border: 2px solid var(--line); padding: 0.45rem 0.6rem; }
+.divert__field input:focus { border-color: var(--vermilion); outline: none; }
+.divert__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+@keyframes divert-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .card__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.4rem; }
 
 .badge { font: 800 0.95rem var(--display); letter-spacing: 0.14em; text-transform: uppercase; padding: 0.15rem 0.6rem; border: 2px solid currentColor; border-radius: 2px; white-space: nowrap; }

@@ -3,7 +3,32 @@ import EtaRing from './EtaRing.jsx';
 import VitalsPanel from './VitalsPanel.jsx';
 import { AMBULANCE_STATE, SEVERITY, clock } from '../lib/format.js';
 
-export default function IncidentCard({ incident, now, index, isNew, busy, onAcknowledge, onAdmit, onTimeline }) {
+const DIVERT_REASONS = ['No free trauma bay', 'No surgeon available', 'Theatre unavailable', 'Equipment down'];
+
+/** Turn the patient away: pick a common reason or type one. Dispatch sees the reason and picks another hospital. */
+function DivertForm({ busy, onSubmit, onCancel }) {
+  const [reason, setReason] = useState('');
+  const ok = reason.trim().length >= 3;
+  return (
+    <form className="divert" onSubmit={(e) => { e.preventDefault(); if (ok) onSubmit(reason.trim()); }}>
+      <p className="divert__q">Why can&rsquo;t you take this patient?</p>
+      <div className="divert__chips">
+        {DIVERT_REASONS.map((r) => (
+          <button type="button" key={r} className={`chip${reason === r ? ' chip--on' : ''}`} aria-pressed={reason === r} onClick={() => setReason(r)}>{r}</button>
+        ))}
+      </div>
+      <label className="divert__field">Reason
+        <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Or type the reason" />
+      </label>
+      <div className="divert__actions">
+        <button className="btn btn--danger" type="submit" disabled={busy || !ok}>Send to dispatch</button>
+        <button className="btn btn--ghost" type="button" onClick={onCancel}>Back</button>
+      </div>
+    </form>
+  );
+}
+
+export default function IncidentCard({ incident, now, index, isNew, busy, freeBays, onAcknowledge, onAdmit, onReserveBay, onDivert, onTimeline }) {
   const sev = SEVERITY[incident.severity] || SEVERITY.minor;
   const hospital = incident.assignment.hospital;
   const amb = incident.assignment.ambulance;
@@ -12,6 +37,8 @@ export default function IncidentCard({ incident, now, index, isNew, busy, onAckn
 
   // Two-step "admitted" so a mis-click can't close the loop for the dispatcher by accident.
   const [confirming, setConfirming] = useState(false);
+  const [diverting, setDiverting] = useState(false);
+  const noBay = freeBays === 0;
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   const armAdmit = () => {
@@ -29,6 +56,7 @@ export default function IncidentCard({ incident, now, index, isNew, busy, onAckn
         </div>
         <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
       </header>
+      {hospital.bay_reserved && <p className="card__bay" data-testid="bay-held">Trauma bay held for this patient</p>}
 
       <div className="card__body">
         <EtaRing hospital={hospital} ambulanceState={amb && amb.state} now={now} />
@@ -52,19 +80,33 @@ export default function IncidentCard({ incident, now, index, isNew, busy, onAckn
       {incident.description && <p className="card__note">{incident.description}</p>}
       {incident.hazard_notes && <p className="card__hazard"><strong>Hazard:</strong> {incident.hazard_notes}</p>}
 
-      <footer className="card__actions">
-        {hospital.state === 'notified' && (
-          <button className="btn btn--primary" disabled={busy} onClick={() => onAcknowledge(incident.id)}>
-            Acknowledge &amp; prepare
-          </button>
-        )}
-        {hospital.state === 'acknowledged' && (
-          confirming
-            ? <button className="btn btn--confirm" disabled={busy} onClick={() => { setConfirming(false); onAdmit(incident.id); }}>Confirm: patient received</button>
-            : <button className="btn btn--primary" disabled={busy} onClick={armAdmit}>Mark admitted</button>
-        )}
-        <button className="btn btn--ghost" onClick={() => onTimeline(incident)}>Timeline</button>
-      </footer>
+      {diverting ? (
+        <DivertForm busy={busy} onCancel={() => setDiverting(false)} onSubmit={(reason) => { setDiverting(false); onDivert(incident.id, reason); }} />
+      ) : (
+        <footer className="card__actions">
+          {hospital.state === 'notified' && (
+            <>
+              <button className="btn btn--primary" disabled={busy || noBay} title={noBay ? 'No trauma bay is free. Update your capacity first.' : undefined}
+                onClick={() => onAcknowledge(incident.id, true)}>
+                Acknowledge &amp; hold a bay
+              </button>
+              <button className="btn" disabled={busy} onClick={() => onAcknowledge(incident.id, false)}>Acknowledge only</button>
+            </>
+          )}
+          {hospital.state === 'acknowledged' && (
+            <>
+              {confirming
+                ? <button className="btn btn--confirm" disabled={busy} onClick={() => { setConfirming(false); onAdmit(incident.id); }}>Confirm: patient received</button>
+                : <button className="btn btn--primary" disabled={busy} onClick={armAdmit}>Mark admitted</button>}
+              {!hospital.bay_reserved && <button className="btn" disabled={busy || noBay} onClick={() => onReserveBay(incident.id)}>Hold a bay</button>}
+            </>
+          )}
+          {['notified', 'acknowledged'].includes(hospital.state) && (
+            <button className="btn btn--ghost btn--warn" disabled={busy} onClick={() => setDiverting(true)}>Can&rsquo;t take</button>
+          )}
+          <button className="btn btn--ghost" onClick={() => onTimeline(incident)}>Timeline</button>
+        </footer>
+      )}
     </article>
   );
 }

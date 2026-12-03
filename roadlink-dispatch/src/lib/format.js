@@ -25,7 +25,10 @@ export const POLICE_STATE = { notified: 'Alerted', accepted: 'Accepted', onScene
 export const AMBULANCE_STATE = {
   assigned: 'Dispatched', enRoute: 'En route', onScene: 'On scene', transporting: 'Transporting', arrived: 'At hospital',
 };
-export const HOSPITAL_STATE = { notified: 'Notified', acknowledged: 'Preparing', admitted: 'Admitted' };
+export const HOSPITAL_STATE = { notified: 'Notified', acknowledged: 'Preparing', admitted: 'Admitted', diverted: 'Cannot take patient' };
+
+/** "12 min" plus a hint of where the number came from: a road route, or the straight-line estimate. */
+export const etaLabel = (minutes, source) => (minutes == null ? '' : `${minutes} min${source === 'road' ? '' : ' est.'}`);
 
 // Once the crew is on scene or has a patient, replacing the ambulance would strand them (the server enforces this too).
 export const COMMITTED = ['onScene', 'transporting', 'arrived'];
