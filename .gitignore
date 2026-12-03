@@ -19,3 +19,6 @@ roadlink-core/uploads/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Design-tool working files
+.hallmark/

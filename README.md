@@ -117,7 +117,7 @@ borders, cobalt for what is live or selected, and amber for figures. The dispatc
 (each open incident a row on an ink band, minutes since the report in amber, a missing police unit, ambulance or
 hospital as an amber cell); the hospital board reads as arrivals (each patient's ETA a large amber figure on an ink
 plate). Triage colours appear only as small squares beside the severity word. Both web apps bundle their font and keep
-every colour and size in `src/tokens.css`. The design was produced with the Hallmark skill; its record is in `.hallmark/`.
+every colour and size in `src/tokens.css`. Each app's screenshots and design notes are in its `design/` folder.
 The three phone apps use the same system in its night colourway (blue-black paper, pale ink, Chivo Mono, square
 borders), because crews read them in vehicles at night; the colours live in `AppColors` and the type in `RoadLinkFonts`
 (`roadlink_shared/lib/src/theme.dart`, mirrored in `roadlink_reporter/lib/theme/app_theme.dart`).
