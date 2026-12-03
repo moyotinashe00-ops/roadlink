@@ -13,3 +13,5 @@ Every colour, size and space is a token in [`../src/tokens.css`](../src/tokens.c
 | Board: trauma bays, incoming, preparing, received | `hospital-board.png` |
 | Turning a patient away | `hospital-turn-away.png` |
 | Board on a phone | `hospital-board-phone.png` |
+| A patient from a crash split across hospitals (training server) | `hospital-additional-patient.png` |
+| Night colours | `hospital-board-night.png` |

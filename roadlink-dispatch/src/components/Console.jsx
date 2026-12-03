@@ -11,6 +11,11 @@ import IncidentList from './IncidentList.jsx';
 import IncidentPanel from './IncidentPanel.jsx';
 import MapView from './MapView.jsx';
 import NewReportPanel from './NewReportPanel.jsx';
+import HandoverDialog from './HandoverDialog.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
+import WallBoard from './WallBoard.jsx';
+
+const onWall = () => typeof window !== 'undefined' && window.location.hash === '#wall';
 
 export default function Console({ api, baseUrl, session, onLogout }) {
   const now = useNow(15000);
@@ -28,8 +33,20 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: 'new' | 'ok' | 'error', text }
   const [hotspots, setHotspots] = useState(null); // null = black-spot layer off
+  const [handover, setHandover] = useState(false);
+  const [wall, setWall] = useState(onWall); // the read-only wall-screen board (#wall in the address)
+  const [training, setTraining] = useState(false); // a practice server: no real unit is alerted
 
-  const { board, fleet, live, loading, error, refresh, upsert } = useConsole({
+  useEffect(() => { let on = true; api.health().then((h) => { if (on && h && h.training) setTraining(true); }); return () => { on = false; }; }, [api]);
+  useEffect(() => {
+    const sync = () => setWall(onWall());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const openWall = () => { window.location.hash = 'wall'; setWall(true); };
+  const exitWall = useRef(() => { if (window.location.hash === '#wall') window.history.replaceState(null, '', window.location.pathname + window.location.search); setWall(false); }).current;
+
+  const { board, fleet, live, loading, error, refresh, upsert, presence, setViewing } = useConsole({
     api, baseUrl, token: session.token, onAuthLost: onLogout,
     onAmbulanceOverdue: (i) => {
       if (!mutedRef.current) chime();
@@ -47,6 +64,12 @@ export default function Console({ api, baseUrl, session, onLogout }) {
 
   // First load: put the most urgent incident in front of the dispatcher without waiting for a click.
   useEffect(() => { if (!selectedId && !creating && open.length) setSelectedId(open[0].id); }, [open, selectedId, creating]);
+  // Tell the other dispatchers which incident this console has open (and who else has it open).
+  useEffect(() => { setViewing(view === 'dispatch' && !creating ? selectedId : null); }, [selectedId, creating, view, setViewing]);
+  const viewers = useMemo(() => {
+    const others = presence.filter((p) => p.user_id !== session.user.id);
+    return others.reduce((m, p) => ({ ...m, [p.incident_id]: [...(m[p.incident_id] || []), p.name] }), {});
+  }, [presence, session.user.id]);
   useEffect(() => { if (notice && notice.kind !== 'error') { const t = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(t); } return undefined; }, [notice]);
 
   const onError = useRef((e) => setNotice({ kind: 'error', text: e.message })).current;
@@ -83,8 +106,12 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   function toggleMute() { const m = !muted; setMuted(m); saveMuted(m); }
   const bannerText = notice ? notice.text : error;
 
+  if (wall) return <WallBoard open={open} now={now} live={live} onExit={exitWall} />;
+
   return (
     <div className="console">
+      <a className="skip" href="#board">Skip to the incident board</a>
+      {training && <p className="training" role="status">Training server: practice incidents only. No real unit is alerted and no SMS is sent.</p>}
       <header className="top">
         <div className="top__id">
           <span className="top__mark" aria-hidden="true" />
@@ -100,7 +127,10 @@ export default function Console({ api, baseUrl, session, onLogout }) {
             <button className="btn btn--ghost" aria-pressed={view === 'admin'} onClick={() => setView(view === 'admin' ? 'dispatch' : 'admin')}>{view === 'admin' ? 'Back to dispatch' : 'Admin'}</button>
           )}
           <button className="btn btn--primary" onClick={() => { setView('dispatch'); setCreating(true); setPicked(null); setSelectedId(null); }} disabled={creating && view === 'dispatch'}>New report</button>
+          <button className="btn btn--ghost" onClick={() => setHandover(true)}>Handover</button>
+          <button className="btn btn--ghost" onClick={openWall}>Wall view</button>
           <button className="btn btn--ghost" onClick={toggleMute} aria-pressed={muted}>{muted ? 'Sound off' : 'Sound on'}</button>
+          <ThemeToggle />
           <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}>Password</button>
           <button className="btn btn--ghost" onClick={onLogout}>Sign out</button>
         </div>
@@ -117,14 +147,15 @@ export default function Console({ api, baseUrl, session, onLogout }) {
         <main className="console__admin"><AdminConsole api={api} onError={onError} onNotice={onNotice} /></main>
       ) : (
       <main className="console__body">
-        <IncidentList open={open} closed={closed} tab={tab} onTab={setTab} selectedId={selectedId} onSelect={(id) => { setCreating(false); setSelectedId(id); }} now={now} />
+        <IncidentList open={open} closed={closed} tab={tab} onTab={setTab} selectedId={selectedId} onSelect={(id) => { setCreating(false); setSelectedId(id); }} now={now} viewers={viewers} />
         <MapView incidents={mapIncidents} fleet={fleet} selectedId={selectedId} onSelect={(id) => { setCreating(false); setSelectedId(id); }}
           pickMode={creating} picked={picked} onPick={setPicked} hotspots={hotspots} onToggleHotspots={toggleHotspots} />
         <aside className="console__side">
           {creating ? (
             <NewReportPanel picked={picked} onCancel={() => { setCreating(false); setPicked(null); }} onSubmit={sendReport} />
           ) : selected ? (
-            <IncidentPanel api={api} incident={selected} now={now} onUpdated={upsert} onCloseRequest={() => setClosing(true)} onError={onError} />
+            <IncidentPanel api={api} incident={selected} now={now} onUpdated={upsert} onCloseRequest={() => setClosing(true)} onError={onError}
+              alsoOpenBy={viewers[selected.id] || []} />
           ) : (
             <p className="empty">{loading ? 'Loading\u2026' : 'Select an incident, or press New report to enter one a caller phoned in.'}</p>
           )}
@@ -137,6 +168,10 @@ export default function Console({ api, baseUrl, session, onLogout }) {
           onDone={() => { setChangingPassword(false); setNotice({ kind: 'ok', text: 'Password changed.' }); }} />
       )}
       {closing && selected && <CloseDialog incident={selected} onConfirm={closeIncident} onCancel={() => setClosing(false)} />}
+      {handover && (
+        <HandoverDialog api={api} now={now} onError={onError} onClose={() => setHandover(false)}
+          onOpenIncident={(id) => { setHandover(false); setView('dispatch'); setCreating(false); setTab(board.byId[id] && board.byId[id].status === 'closed' ? 'closed' : 'open'); setSelectedId(id); }} />
+      )}
     </div>
   );
 }

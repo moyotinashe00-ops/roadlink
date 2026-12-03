@@ -8,6 +8,7 @@ import DoneRow from './DoneRow.jsx';
 import CapacityPanel from './CapacityPanel.jsx';
 import TimelineDrawer from './TimelineDrawer.jsx';
 import ChangePassword from './ChangePassword.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 
 const LIVE_LABEL = { online: 'Live', connecting: 'Connecting…', offline: 'Reconnecting, refreshing every 15 s' };
 
@@ -19,7 +20,9 @@ export default function Board({ api, baseUrl, session, onLogout }) {
   const [timelineFor, setTimelineFor] = useState(null);
   const [hospital, setHospital] = useState(null);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [training, setTraining] = useState(false); // a practice server: the patients on the board are not real
   const now = useNow();
+  useEffect(() => { let on = true; api.health().then((h) => { if (on && h && h.training) setTraining(true); }); return () => { on = false; }; }, [api]);
 
   const mutedRef = useRef(muted);
   useEffect(() => { mutedRef.current = muted; saveMuted(muted); }, [muted]);
@@ -76,10 +79,13 @@ export default function Board({ api, baseUrl, session, onLogout }) {
         <div className="top__tools">
           <span className={`pill pill--${live}`} role="status"><i />{LIVE_LABEL[live]}</span>
           <button className="btn btn--ghost" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound off' : 'Sound on'}</button>
+          <ThemeToggle />
           <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}>Password</button>
           <button className="btn btn--ghost" onClick={onLogout}>Sign out</button>
         </div>
       </header>
+
+      {training && <p className="training">Training server: practice patients only. Nobody is on the way.</p>}
 
       {changingPassword && (
         <ChangePassword api={api} onCancel={() => setChangingPassword(false)}

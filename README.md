@@ -78,7 +78,7 @@ Things that behave differently in a browser:
 ## Checks
 
 ```bash
-cd roadlink-core     && npm run lint && npm test     # 131 integration tests on a real PostGIS database
+cd roadlink-core     && npm run lint && npm test     # 145 integration tests on a real PostGIS database
 cd roadlink-hospital && npm run lint && npm test && npm run build
 cd roadlink-dispatch && npm run lint && npm test && npm run build
 cd roadlink_reporter && flutter analyze && flutter test
@@ -106,6 +106,17 @@ ambulances.
   when the network returns.
 - The admin summary shows median and 90th-percentile response times, ETA accuracy and a CSV export; the map can show
   accident black spots from the last 90 days.
+- Extra crews can take their patients to different hospitals, and each hospital sees and handles only its own patient.
+- Reporters who gave a phone number get a text when an ambulance is on its way and when the incident closes.
+- Dispatchers keep private notes, hand over the shift from one screen, print an incident report, and see when a
+  colleague has the same incident open. `TRAINING_MODE` turns a server into a practice server.
+
+## Evaluation
+
+- `cd roadlink-core && npm run trial:latency` measures report, alert and assignment latency (p50, p90, worst) on a
+  running server; results from a local run are in [`docs/evaluation/`](docs/evaluation/).
+- [`docs/usability-test.md`](docs/usability-test.md) is a ready-to-run usability test (tasks, script and the System
+  Usability Scale) for dispatchers, crews and hospital staff.
 
 Full API reference: [`roadlink-core/docs/API.md`](roadlink-core/docs/API.md). Read the
 "Known limitations" section of [`roadlink-core/README.md`](roadlink-core/README.md) before relying on this in production.

@@ -3,6 +3,10 @@ import L from 'leaflet';
 import { SEVERITY } from '../lib/format.js';
 
 const HARARE = [-17.8292, 31.0522];
+// Map tiles: OpenStreetMap by default. Set VITE_TILE_URL to a local or paid tile server for a busy control room
+// (the public OSM servers ask heavy users to run their own). Tiles are cached by public/tile-sw.js once seen.
+const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION = import.meta.env.VITE_TILE_ATTRIBUTION || '&copy; OpenStreetMap contributors';
 const STALE_MS = 10 * 60 * 1000;
 
 // Tooltips are built as DOM text, never as HTML: descriptions and names come from the public.
@@ -21,8 +25,8 @@ const fleetIcon = (kind, available, stale) => L.divIcon({
  * Live map: incidents (coloured by severity), ambulances and police units, and a pin the dispatcher drops
  * when entering a phoned-in report. All state comes from props; the map only draws it.
  */
-/** Black-spot colour: weighted score (a death counts 5, critical 3, serious 2, minor 1). */
-const spotColour = (score) => (score >= 10 ? '#ff4b1f' : score >= 5 ? '#ffc21a' : '#d7ff3a');
+/** Black-spot tier by weighted score (a death counts 5, critical 3, serious 2, minor 1); colours live in styles.css. */
+const spotTier = (score) => (score >= 10 ? 'high' : score >= 5 ? 'mid' : 'low');
 
 export default function MapView({ incidents, fleet, selectedId, onSelect, pickMode, picked, onPick, hotspots = null, onToggleHotspots }) {
   const host = useRef(null);
@@ -35,7 +39,7 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
 
   useEffect(() => {
     const m = L.map(host.current, { center: HARARE, zoom: 12, zoomControl: true });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(m);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(m);
     layers.current = { hotspots: L.layerGroup().addTo(m), incidents: L.layerGroup().addTo(m), fleet: L.layerGroup().addTo(m), picked: L.layerGroup().addTo(m) };
     // A map button that shows where crashes keep happening (the last 90 days).
     const Toggle = L.Control.extend({
@@ -61,8 +65,12 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
     if (!g) return;
     g.clearLayers();
     incidents.forEach((i) => {
-      const marker = L.marker([i.lat, i.lng], { icon: incidentIcon(i.severity, i.id === selectedId), zIndexOffset: i.id === selectedId ? 1000 : 0 });
-      marker.bindTooltip(tip(`${i.reference_number}: ${(SEVERITY[i.severity] || SEVERITY.minor).label}`));
+      const label = `${i.reference_number}: ${(SEVERITY[i.severity] || SEVERITY.minor).label}`;
+      // Tab reaches each incident pin and Enter opens it (Leaflet gives keyboard markers role="button").
+      const marker = L.marker([i.lat, i.lng], {
+        icon: incidentIcon(i.severity, i.id === selectedId), zIndexOffset: i.id === selectedId ? 1000 : 0, title: label, alt: label, keyboard: true,
+      });
+      marker.bindTooltip(tip(label));
       marker.on('click', () => handlers.current.onSelect(i.id));
       marker.addTo(g);
     });
@@ -78,7 +86,7 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
     g.clearLayers();
     const draw = (list, kind) => list.filter((r) => r.lat != null && r.lng != null).forEach((r) => {
       const stale = !r.location_updated_at || Date.now() - new Date(r.location_updated_at).getTime() > STALE_MS;
-      const m = L.marker([r.lat, r.lng], { icon: fleetIcon(kind, r.is_available, stale), zIndexOffset: -100 });
+      const m = L.marker([r.lat, r.lng], { icon: fleetIcon(kind, r.is_available, stale), zIndexOffset: -100, keyboard: false });
       m.bindTooltip(tip(`${r.plate_number || r.name}${r.is_available ? ' (available)' : ' (busy)'}${stale ? ', old position' : ''}`));
       m.addTo(g);
     });
@@ -95,10 +103,9 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
       toggleButton.current.classList.toggle('map-toggle--on', !!hotspots);
     }
     (hotspots || []).forEach((s) => {
-      const colour = spotColour(s.score);
       // Sized in screen pixels, not metres, so a black spot stays visible at city zoom and never hides under a pin.
       const c = L.circleMarker([s.lat, s.lng], {
-        radius: Math.min(44, 18 + 5 * s.count), color: colour, weight: 2, fillColor: colour, fillOpacity: 0.2, dashArray: '4 4',
+        radius: Math.min(44, 18 + 5 * s.count), className: `spot spot--${spotTier(s.score)}`, weight: 2, fillOpacity: 0.2, dashArray: '4 4',
         interactive: true, bubblingMouseEvents: false,
       });
       const worst = [s.fatal && `${s.fatal} fatal`, s.critical && `${s.critical} critical`, s.serious && `${s.serious} serious`].filter(Boolean).join(', ');
@@ -111,7 +118,7 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
     const g = layers.current.picked;
     if (!g) return;
     g.clearLayers();
-    if (picked) L.marker([picked.lat, picked.lng], { icon: incidentIcon('serious', true) }).addTo(g);
+    if (picked) L.marker([picked.lat, picked.lng], { icon: incidentIcon('serious', true), keyboard: false, title: 'New report location' }).addTo(g);
   }, [picked]);
 
   useEffect(() => {

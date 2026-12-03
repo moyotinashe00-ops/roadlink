@@ -40,6 +40,10 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
 
   return {
     login: (identifier, password) => request('POST', '/auth/login', { identifier, password }),
+    // Is this a practice server? /health sits outside /api/v1 and needs no sign-in.
+    health: async () => {
+      try { const r = await doFetch(`${baseUrl}/health`); return r && r.ok ? await r.json() : null; } catch { return null; }
+    },
     changePassword: (current_password, new_password) => request('POST', '/auth/change-password', { current_password, new_password }),
     listIncidents: (status = 'all', limit = 100) => request('GET', `/incidents?status=${status}&limit=${limit}`).then((r) => r.incidents),
     timeline: (id) => request('GET', `/incidents/${id}/timeline`).then((r) => r.timeline),

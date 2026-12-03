@@ -71,6 +71,17 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     // More crews for one incident, once the first (lead) ambulance is assigned. No ambulanceId: the nearest free one.
     addAmbulance: (id, ambulanceId) => request('POST', `/incidents/${id}/ambulances`, ambulanceId ? { ambulance_id: ambulanceId } : {}),
     releaseAmbulance: (id, ambulanceId) => request('DELETE', `/incidents/${id}/ambulances/${ambulanceId}`),
+    // An additional crew's patient goes to a hospital of its own.
+    assignCrewHospital: (id, ambulanceId, hospitalId) => request('POST', `/incidents/${id}/ambulances/${ambulanceId}/hospital`, { hospital_id: hospitalId }),
+    // Dispatcher notes; a follow-up stays on the shift handover until ticked off.
+    notes: (id) => request('GET', `/incidents/${id}/notes`).then((r) => r.notes),
+    addNote: (id, body, followUp) => request('POST', `/incidents/${id}/notes`, { body, follow_up: !!followUp }).then((r) => r.notes),
+    setNoteDone: (id, noteId, done) => request('PATCH', `/incidents/${id}/notes/${noteId}`, { done }).then((r) => r.notes),
+    // The printable incident report (HTML that the browser can save as PDF).
+    reportHtml: (id) => fetchBlob(`/incidents/${id}/report`, 'Report not available'),
+    handover: () => request('GET', '/analytics/handover'),
+    // Is this a practice server? /health is outside /api/v1.
+    health: async () => { try { const r = await doFetch(`${baseUrl}/health`); return r.ok ? await r.json() : null; } catch { return null; } },
     // ---- analytics (dispatchers and administrators)
     responseTimes: (fromIso) => request('GET', `/analytics/response-times?from=${encodeURIComponent(fromIso)}`),
     incidentsCsv: (fromIso) => fetchBlob(`/analytics/incidents.csv?from=${encodeURIComponent(fromIso)}`, 'Export failed'),

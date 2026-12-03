@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { incident } from './fixtures.js';
+
+vi.mock('socket.io-client', () => ({ io: () => ({ on: () => {}, close: () => {} }) }));
+
+import App from '../src/App.jsx';
+
+const HOSP = { id: 'h1', name: 'Harare Central Hospital', trauma_bays_total: 6, trauma_bays_free: 3, capacity_updated_at: new Date().toISOString() };
+const USER = { id: 'u1', name: 'Harare Central ED Desk', role: 'hospital', hospital_id: 'h1' };
+
+function serve({ incidents = [], training = false } = {}) {
+  globalThis.fetch = vi.fn(async (url) => {
+    const ok = (body) => ({ ok: true, status: 200, json: async () => body });
+    if (url === 'http://localhost:3000/health') return ok(training ? { status: 'ok', training: true } : { status: 'ok' });
+    const path = url.replace('http://localhost:3000/api/v1', '');
+    if (path === '/auth/login') return ok({ token: 'tok', user: USER });
+    if (path.startsWith('/incidents?')) return ok({ incidents });
+    if (path === '/hospitals') return ok({ hospitals: [HOSP] });
+    return { ok: false, status: 404, json: async () => ({ error: { code: 'NOT_FOUND', message: path } }) };
+  });
+}
+
+async function signIn(user) {
+  render(<App />);
+  await user.type(screen.getByLabelText(/email or phone/i), 'hospital2@roadlink.zw');
+  await user.type(screen.getByLabelText(/password/i), 'secret');
+  await user.click(screen.getByRole('button', { name: /sign in/i }));
+}
+
+beforeEach(() => { sessionStorage.clear(); localStorage.clear(); document.documentElement.removeAttribute('data-theme'); });
+
+describe('round 3 on the hospital board', () => {
+  it('shows a training banner on a practice server', async () => {
+    serve({ training: true });
+    await signIn(userEvent.setup());
+    expect(await screen.findByText(/Training server/)).toBeInTheDocument();
+  });
+
+  it('has no training banner on a real server', async () => {
+    serve();
+    await signIn(userEvent.setup());
+    await screen.findByText('Harare Central Hospital');
+    expect(screen.queryByText(/Training server/)).not.toBeInTheDocument();
+  });
+
+  it('switches to the night colours', async () => {
+    serve();
+    const user = userEvent.setup();
+    await signIn(user);
+    await user.click(await screen.findByRole('button', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('roadlink.theme')).toBe('dark');
+  });
+
+  it('says when the patient is one of several from the same crash', async () => {
+    serve({ incidents: [incident({ hospital: { role: 'additional' } })] });
+    await signIn(userEvent.setup());
+    expect(await screen.findByTestId('additional-crew')).toHaveTextContent('One of several patients');
+    expect(screen.getByText('Hurt at the scene')).toBeInTheDocument();
+  });
+});

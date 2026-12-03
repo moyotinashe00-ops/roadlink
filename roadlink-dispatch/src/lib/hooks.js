@@ -30,6 +30,8 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
   const [live, setLive] = useState('connecting'); // connecting | online | offline
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [presence, setPresence] = useState([]); // [{ user_id, name, incident_id }]
+  const rtRef = useRef(null);
 
   const cb = useRef({ onNewIncident, onAmbulanceOverdue, onAuthLost });
   useEffect(() => { cb.current = { onNewIncident, onAmbulanceOverdue, onAuthLost }; });
@@ -74,6 +76,7 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
       },
       onResource: (p) => setFleet((f) => moveResource(f, p)),
       onCapacity: () => {},
+      onPresence: setPresence,
       onStatus: (s) => {
         if (s === 'expired') return cb.current.onAuthLost?.();
         setLive(s);
@@ -81,8 +84,12 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
         return undefined;
       },
     });
-    return () => rt.close();
+    rtRef.current = rt;
+    return () => { rt.close(); rtRef.current = null; };
   }, [baseUrl, token, refresh, refreshFleetSoon]);
+
+  /** Tell the other dispatchers which incident this console has open. */
+  const setViewing = useCallback((incidentId) => { if (rtRef.current) rtRef.current.setViewing(incidentId); }, []);
 
   useEffect(() => {
     if (live === 'online') return undefined;
@@ -93,5 +100,5 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
   /** Put an incident the server just returned (after an assign or close) straight onto the board. */
   const upsert = useCallback((incident) => dispatch({ type: 'event', evt: { incident } }), []);
 
-  return { board, fleet, live, loading, error, refresh, upsert };
+  return { board, fleet, live, loading, error, refresh, upsert, presence, setViewing };
 }

@@ -4,6 +4,12 @@
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Harare', dateStyle: 'medium', timeStyle: 'short' }) : '');
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Africa/Harare', hour: '2-digit', minute: '2-digit' }) : '');
+const STATUS = {
+  reported: 'Reported', policeNotified: 'Police alerted', policeOnScene: 'Police on scene', ambulanceAssigned: 'Ambulance assigned',
+  ambulanceEnRoute: 'Ambulance en route', ambulanceOnScene: 'Ambulance on scene', transporting: 'Transporting',
+  hospitalNotified: 'Hospital notified', admitted: 'Admitted', closed: 'Closed',
+};
+const word = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1).replace(/_/g, ' ') : v);
 const row = (label, value) => (value === undefined || value === null || value === '' ? '' : `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`);
 
 function renderIncidentReport({ incident: i, timeline, vitals = null, notes = null }) {
@@ -37,10 +43,10 @@ function renderIncidentReport({ incident: i, timeline, vitals = null, notes = nu
   <p class="sub">Reported ${esc(when(i.created_at))}${i.closed_at ? `, closed ${esc(when(i.closed_at))}` : ''}</p>
   <h2>What was reported</h2>
   <dl>
-    ${row('Severity', `${i.severity}${i.severity_confirmed ? ' (confirmed at the scene)' : ''}`)}
-    ${row('Reported as', i.reported_severity !== i.severity ? i.reported_severity : '')}
+    ${row('Severity', `${word(i.severity)}${i.severity_confirmed ? ' (confirmed at the scene)' : ''}`)}
+    ${row('Reported as', i.reported_severity !== i.severity ? word(i.reported_severity) : '')}
     ${row('People hurt', i.verified_victim_count ?? i.victim_count)}
-    ${row('Status', i.status)}
+    ${row('Status', STATUS[i.status] || i.status)}
     ${row('Outcome', i.outcome)}
     ${row('Source', i.source)}
     ${row('Location', `${i.location_label ? `${i.location_label}, ` : ''}${Number(i.lat).toFixed(5)}, ${Number(i.lng).toFixed(5)} (${i.location_accuracy})`)}
