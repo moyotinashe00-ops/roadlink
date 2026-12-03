@@ -31,6 +31,44 @@ class HudBackground extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(color: AppColors.bg, child: child);
 }
 
+/// A strip across the top of every screen on a practice server, so a training incident is never taken for a real call.
+class TrainingBanner extends StatelessWidget {
+  static const defaultMessage = 'Training server: practice incidents only. Nobody is really hurt.';
+  final String message;
+  const TrainingBanner({super.key, this.message = defaultMessage});
+
+  /// Puts the banner above [child] and hands the child the screen without the status-bar inset the banner now covers.
+  static Widget wrap(BuildContext context, Widget? child, {required bool training, String? message}) {
+    final body = child ?? const SizedBox.shrink();
+    if (!training) return body;
+    final mq = MediaQuery.of(context);
+    return Column(children: [
+      TrainingBanner(message: message ?? defaultMessage),
+      Expanded(child: MediaQuery(data: mq.removePadding(removeTop: true), child: body)),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.amber,
+      child: SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(message, style: RoadLinkFonts.display(fontSize: 13, color: AppColors.ink, letterSpacing: 0, height: 1.3)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SeverityBadge extends StatelessWidget {
   final Severity severity;
   const SeverityBadge(this.severity, {super.key});

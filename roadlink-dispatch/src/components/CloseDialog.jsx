@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { OUTCOMES } from '../lib/format.js';
+import { useDialog } from '../lib/dialog.js';
 
 export default function CloseDialog({ incident, onConfirm, onCancel }) {
   const admitted = incident.status === 'admitted';
   const [outcome, setOutcome] = useState(admitted ? 'completed' : 'no_transport');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const box = useDialog(onCancel);
 
   async function submit(e) {
     e.preventDefault();
@@ -15,7 +17,7 @@ export default function CloseDialog({ incident, onConfirm, onCancel }) {
 
   return (
     <div className="scrim" role="presentation">
-      <form className="dialog" role="dialog" aria-modal="true" aria-label={`Close ${incident.reference_number}`} onSubmit={submit}>
+      <form ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={`Close ${incident.reference_number}`} onSubmit={submit}>
         <h2>Close {incident.reference_number}</h2>
         <p className="muted">Closing frees the ambulance and the police unit. The timeline stays for review.</p>
         <fieldset className="outcomes">

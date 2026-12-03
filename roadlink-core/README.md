@@ -154,11 +154,14 @@ tests/               integration suites                      docs/API.md     end
 - **Rate limits depend on `TRUST_PROXY`.** Behind a reverse proxy set `TRUST_PROXY=1`, otherwise every citizen appears to come
   from the proxy's address and shares one limit. Anonymous reports are capped at `REPORT_RATE_LIMIT_PER_MIN` per address
   (default 60) because many phones can share one mobile-network address.
-- **Only the lead ambulance carries the hospital handover.** Extra crews follow the same hospital; if one takes a patient
-  to a different hospital, dispatch has to phone it. Per-patient hospital assignment would need a patients table.
-- **Single-instance assumptions:** photos go to local disk and Socket.IO rooms are per-process. Scaling out needs
-  `@socket.io/redis-adapter` and object storage (S3) for photos. (Rate limits are already shared through PostgreSQL.)
+- **One hospital per crew, not per patient.** Each extra crew can be sent to its own hospital, but a crew carrying two
+  patients to two hospitals is not modelled; that would need a patients table.
+- **Single-instance assumptions:** photos go to local disk, Socket.IO rooms are per-process, and the "also open on
+  another dispatcher's screen" list is kept in the server's memory. Scaling out needs `@socket.io/redis-adapter` (which
+  would also carry the presence list) and object storage (S3) for photos. Rate limits are already shared through
+  PostgreSQL.
 - **Socket auth is checked at connect.** A deactivated user's *HTTP* access stops immediately, but an already-open
   socket stays until it reconnects or its token expires (a timer disconnects it at expiry).
 - **Seed coordinates are approximate** demo data; verify real hospital/station locations before any live use.
-- Not load-tested.
+- **Not load-tested.** `npm run trial:latency` measures single-request latency (see `docs/evaluation/` at the repository
+  root), not behaviour under many simultaneous users.

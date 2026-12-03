@@ -12,6 +12,7 @@ functional requirements **CIT-01 through CIT-10**.
 | `ReportScreen` | CIT-02–CIT-06, CIT-08 | Auto GPS capture, victim count, severity, description, optional photo, submit. On network failure, offers an immediate call to dispatch instead of silently queueing (see "Design note" below). |
 | `StatusScreen` | CIT-09 | Live timeline of the stages the incident has really passed through, with times and how it ended (SRS §5.3). |
 | Dispatch call button | CIT-10 | One tap to `tel:` the dispatch centre from anywhere in the app. |
+| Training banner | | On a practice server (`TRAINING_MODE`) every screen says reports are practice only and to phone 999 in a real emergency. |
 
 `RoadLink Police` and `RoadLink Ambulance` (SRS §2.3) are separate apps in
 [`../roadlink_field_apps`](../roadlink_field_apps), built on their own shared package. This app stays the

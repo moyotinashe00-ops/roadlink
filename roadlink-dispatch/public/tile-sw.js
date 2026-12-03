@@ -1,7 +1,7 @@
 /* RoadLink dispatch: keeps map tiles the console has already shown, so the map still draws when the control
    room's internet drops for a while. Only tile images are cached: never the API, never the app itself. */
 const CACHE = 'roadlink-tiles-v1';
-const MAX_TILES = 4000; // about 60 MB of 256 px PNGs: Harare and the main highways at working zooms
+const MAX_TILES = 4000; // roughly 60–100 MB of 256 px PNGs: Harare and the main highways at working zooms
 
 const isTile = (url) => /\/\d+\/\d+\/\d+(@2x)?\.(png|jpg|jpeg|webp)(\?.*)?$/.test(url.pathname);
 
@@ -26,7 +26,8 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     try {
       const res = await fetch(e.request);
-      if (res.ok || res.type === 'opaque') {
+      // Only readable (CORS) responses: an opaque one cannot be checked and costs megabytes of quota each.
+      if (res.ok && res.type !== 'opaque') {
         await cache.put(e.request, res.clone());
         trim(cache);
       }

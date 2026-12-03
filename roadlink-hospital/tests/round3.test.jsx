@@ -18,6 +18,7 @@ function serve({ incidents = [], training = false } = {}) {
     if (path === '/auth/login') return ok({ token: 'tok', user: USER });
     if (path.startsWith('/incidents?')) return ok({ incidents });
     if (path === '/hospitals') return ok({ hospitals: [HOSP] });
+    if (/^\/incidents\/[^/]+\/timeline$/.test(path)) return ok({ timeline: [{ id: 1, event: 'dispatch_note_added', actor_name: 'Dispatcher One', created_at: new Date().toISOString() }] });
     return { ok: false, status: 404, json: async () => ({ error: { code: 'NOT_FOUND', message: path } }) };
   });
 }
@@ -59,5 +60,19 @@ describe('round 3 on the hospital board', () => {
     await signIn(userEvent.setup());
     expect(await screen.findByTestId('additional-crew')).toHaveTextContent('One of several patients');
     expect(screen.getByText('Hurt at the scene')).toBeInTheDocument();
+  });
+
+  it('opens the timeline with focus inside, names note events, and closes on Escape', async () => {
+    serve({ incidents: [incident()] });
+    const user = userEvent.setup();
+    await signIn(user);
+    const opener = await screen.findByRole('button', { name: 'Timeline' });
+    await user.click(opener);
+    const drawer = await screen.findByRole('dialog', { name: /Timeline for/ });
+    expect(await screen.findByText('Dispatcher added a note')).toBeInTheDocument();
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /Timeline for/ })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(opener);
   });
 });

@@ -61,6 +61,20 @@ class ApiService {
     return Uri.parse('$baseUrl/api/v1$path');
   }
 
+  /// True when RoadLink Core runs with TRAINING_MODE (a practice server). /health sits outside /api/v1. Any failure,
+  /// or no server configured, counts as "not training".
+  Future<bool> isTrainingServer() async {
+    if (baseUrl.isEmpty) return false;
+    try {
+      final res = await _client.get(Uri.parse('$baseUrl/health'));
+      if (res.statusCode != 200) return false;
+      final data = jsonDecode(res.body);
+      return data is Map && data['training'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Incident> submitIncident(Incident draft) async {
     final response = await _send(
       () => _client.post(

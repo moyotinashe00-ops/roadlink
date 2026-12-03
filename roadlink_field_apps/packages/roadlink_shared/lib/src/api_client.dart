@@ -86,6 +86,19 @@ class RoadLinkApi {
     return LoginResult(d['token'] as String, AppUser.fromJson(_map(d['user'])));
   }
 
+  /// True when the server runs with TRAINING_MODE: incidents are practice ones. /health sits outside /api/v1 and needs
+  /// no sign-in. Any failure counts as "not training", so a real server is never mislabelled by a bad connection.
+  Future<bool> isTrainingServer() async {
+    try {
+      final res = await _client.get(Uri.parse('$baseUrl/health'));
+      if (res.statusCode != 200) return false;
+      final data = jsonDecode(res.body);
+      return data is Map && data['training'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<AppUser> me() async => AppUser.fromJson(_map(_map(await _send('GET', '/auth/me'))['user']));
 
   // ---- own resource ------------------------------------------------------

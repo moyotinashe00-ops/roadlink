@@ -63,8 +63,9 @@ input::placeholder { color: var(--color-muted); }
 .badge--fatal { --sev: var(--color-sev-fatal); }
 
 /* ---------- sign in ---------- */
-.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--space-3xl);
+.login { position: relative; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--space-3xl);
   max-width: var(--container); margin-inline: auto; padding: var(--space-3xl) var(--gutter); }
+.login__theme { position: absolute; top: var(--space-md); right: var(--space-md); }
 .login__brand { display: grid; gap: var(--space-lg); }
 .login__mark { width: 56px; height: 56px; border: var(--rule-bar) solid var(--color-ink); background: var(--color-accent-2); }
 .login__brand h1 { font-size: min(4.75rem, 8vw); max-width: none; line-height: 0.98; }
@@ -193,6 +194,7 @@ input::placeholder { color: var(--color-muted); }
 .scrim { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-lg); background: var(--color-scrim); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto; display: grid; align-content: start; gap: var(--space-md);
   padding: var(--space-lg); border-left: var(--rule-bar) solid var(--color-ink); background: var(--color-paper); box-shadow: var(--shadow-card); }
+.dialog:focus:not(:focus-visible), .drawer:focus:not(:focus-visible) { outline: none; } /* focus moved in by script, not by the keyboard */
 .drawer__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding-bottom: var(--space-sm); border-bottom: var(--rule-bar) solid var(--color-ink); }
 .drawer__head h2 { font-size: var(--text-xl); }
 .timeline { list-style: none; margin: 0; padding: 0; }

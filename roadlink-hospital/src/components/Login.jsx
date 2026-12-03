@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ThemeToggle from './ThemeToggle.jsx';
 
 export default function Login({ onSubmit }) {
   const [identifier, setIdentifier] = useState('');
@@ -14,6 +15,7 @@ export default function Login({ onSubmit }) {
 
   return (
     <main className="login">
+      <div className="login__theme"><ThemeToggle /></div>
       <div className="login__brand">
         <span className="login__mark" aria-hidden="true" />
         <h1>RoadLink<br />Hospital</h1>

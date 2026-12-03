@@ -30,6 +30,9 @@ The newest reading goes live to dispatch and the receiving hospital only. Afterw
 
 Both: live updates over Socket.IO with a **15-second polling fallback** (and re-sync on reconnect), secure token storage
 (Keystore/Keychain), automatic sign-out when the session expires, and a banner when the connection or GPS is lost.
+On a training server (`TRAINING_MODE` on the backend) an amber strip across the top of every screen says the incidents
+are practice ones, so a crew never mistakes a training job for a real call. An extra crew sent to a different hospital
+from the lead crew sees its own hospital on the job screen.
 
 ## Run it
 

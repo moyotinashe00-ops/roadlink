@@ -4,7 +4,8 @@ import { SEVERITY } from '../lib/format.js';
 
 const HARARE = [-17.8292, 31.0522];
 // Map tiles: OpenStreetMap by default. Set VITE_TILE_URL to a local or paid tile server for a busy control room
-// (the public OSM servers ask heavy users to run their own). Tiles are cached by public/tile-sw.js once seen.
+// (the public OSM servers ask heavy users to run their own; it must send CORS headers, as OSM does). Tiles are
+// cached by public/tile-sw.js once seen.
 const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION = import.meta.env.VITE_TILE_ATTRIBUTION || '&copy; OpenStreetMap contributors';
 const STALE_MS = 10 * 60 * 1000;
@@ -39,7 +40,9 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
 
   useEffect(() => {
     const m = L.map(host.current, { center: HARARE, zoom: 12, zoomControl: true });
-    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(m);
+    // crossOrigin: tiles are fetched with CORS, so the tile cache gets readable copies. Without it the browser hands
+    // the cache sealed ("opaque") responses, which Chrome counts as megabytes each against the storage quota.
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, crossOrigin: true }).addTo(m);
     layers.current = { hotspots: L.layerGroup().addTo(m), incidents: L.layerGroup().addTo(m), fleet: L.layerGroup().addTo(m), picked: L.layerGroup().addTo(m) };
     // A map button that shows where crashes keep happening (the last 90 days).
     const Toggle = L.Control.extend({

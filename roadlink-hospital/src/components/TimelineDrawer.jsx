@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { clock } from '../lib/format.js';
+import { useDialog } from '../lib/dialog.js';
 
 const LABELS = {
   incident_created: 'Reported', duplicate_report_merged: 'Another report merged', police_notified: 'Police alerted',
@@ -14,11 +15,13 @@ const LABELS = {
   hospital_bay_reserved: 'Trauma bay held', hospital_diverted: 'Hospital could not take the patient',
   extra_ambulance_assigned: 'Another ambulance sent', extra_ambulance_released: 'Extra ambulance stood down',
   ambulance_unassigned_alert: 'No ambulance yet: dispatch warned',
+  dispatch_note_added: 'Dispatcher added a note',
 };
 
 export default function TimelineDrawer({ api, incident, onClose }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
+  const box = useDialog(onClose);
 
   useEffect(() => {
     let alive = true;
@@ -28,7 +31,7 @@ export default function TimelineDrawer({ api, incident, onClose }) {
 
   return (
     <div className="scrim" onClick={onClose}>
-      <aside className="drawer" role="dialog" aria-label={`Timeline for ${incident.reference_number}`} onClick={(e) => e.stopPropagation()}>
+      <aside ref={box} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-label={`Timeline for ${incident.reference_number}`} onClick={(e) => e.stopPropagation()}>
         <header className="drawer__head">
           <h2>{incident.reference_number}</h2>
           <button className="btn btn--ghost" onClick={onClose}>Close</button>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialog } from '../lib/dialog.js';
 
 /** FR15: staff change their own password. The server checks the current one and wants at least 8 characters. */
 export default function ChangePassword({ api, onDone, onCancel }) {
@@ -7,6 +8,7 @@ export default function ChangePassword({ api, onDone, onCancel }) {
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const box = useDialog(onCancel);
 
   async function submit(e) {
     e.preventDefault();
@@ -27,7 +29,7 @@ export default function ChangePassword({ api, onDone, onCancel }) {
 
   return (
     <div className="scrim" role="presentation">
-      <form className="dialog" role="dialog" aria-modal="true" aria-label="Change password" onSubmit={submit}>
+      <form ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label="Change password" onSubmit={submit}>
         <h2>Change password</h2>
         <label className="field">Current password
           <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />

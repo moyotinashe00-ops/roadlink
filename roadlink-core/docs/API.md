@@ -134,8 +134,8 @@ ambulance is on its way and when the incident is closed. Sent through Africa's T
 ## Training mode
 
 `TRAINING_MODE=true` makes a practice server for teaching new dispatchers, crews and hospital staff: no push
-notification and no SMS leaves the server, `GET /health` returns `{ status: "ok", training: true }`, and both web apps
-show a training banner. `npm run training:seed` fills it with a set of practice incidents (it refuses to run unless
+notification and no SMS leaves the server, `GET /health` returns `{ status: "ok", training: true }`, and every app (both web
+apps and the three phone apps) shows a training banner on every screen. `npm run training:seed` fills it with a set of practice incidents (it refuses to run unless
 `TRAINING_MODE` is on).
 
 ## Rate limits

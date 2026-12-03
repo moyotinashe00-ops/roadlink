@@ -155,4 +155,27 @@ void main() {
       expect(IncidentStatusX.fromApi(status).name, status);
     }
   });
+
+  group('training server', () {
+    test('is recognised from /health', () async {
+      Uri? asked;
+      final api = ApiService(
+        baseUrl: 'http://core.test',
+        client: MockClient((request) async {
+          asked = request.url;
+          return _json({'status': 'ok', 'training': true}, 200);
+        }),
+      );
+      expect(await api.isTrainingServer(), isTrue);
+      expect(asked.toString(), 'http://core.test/health');
+    });
+
+    test('a live server, an error or no connection all count as not training', () async {
+      Future<bool> check(MockClientHandler h) => ApiService(baseUrl: 'http://core.test', client: MockClient(h)).isTrainingServer();
+      expect(await check((_) async => _json({'status': 'ok'}, 200)), isFalse);
+      expect(await check((_) async => _json({'error': {}}, 500)), isFalse);
+      expect(await check((_) async => throw http.ClientException('offline')), isFalse);
+      expect(await ApiService(baseUrl: '').isTrainingServer(), isFalse);
+    });
+  });
 }

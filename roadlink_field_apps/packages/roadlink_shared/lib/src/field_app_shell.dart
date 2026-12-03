@@ -49,6 +49,7 @@ class _FieldAppShellState extends State<FieldAppShell> {
   late final FieldController _c;
   final _navKey = GlobalKey<NavigatorState>();
   bool _wasSignedIn = false;
+  bool _training = false; // a practice server (TRAINING_MODE): every screen says so
 
   @override
   void initState() {
@@ -56,6 +57,9 @@ class _FieldAppShellState extends State<FieldAppShell> {
     _c = FieldController(role: widget.role, baseUrl: widget.baseUrl, enablePush: widget.enablePush);
     _c.addListener(_onChange);
     _c.restore();
+    _c.api.isTrainingServer().then((t) {
+      if (mounted && t) setState(() => _training = true);
+    });
   }
 
   // If the session ends (expired, disabled) while a screen is open, drop back to the gate.
@@ -78,6 +82,7 @@ class _FieldAppShellState extends State<FieldAppShell> {
       debugShowCheckedModeBanner: false,
       navigatorKey: _navKey,
       theme: AppTheme.dark(accent: widget.accent),
+      builder: (context, child) => TrainingBanner.wrap(context, child, training: _training),
       home: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {

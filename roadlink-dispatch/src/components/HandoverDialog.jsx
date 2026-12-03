@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SEVERITY, STATUS, ageLabel, clock } from '../lib/format.js';
 import { needs } from '../lib/board.js';
+import { useDialog } from '../lib/dialog.js';
 
 const missing = (i) => {
   const n = needs(i);
@@ -13,6 +14,7 @@ const missing = (i) => {
  */
 export default function HandoverDialog({ api, now, onClose, onOpenIncident, onError }) {
   const [data, setData] = useState(null);
+  const box = useDialog(onClose);
   const load = useCallback(() => api.handover().then(setData).catch(onError), [api, onError]);
   useEffect(() => { load(); }, [load]);
 
@@ -22,7 +24,7 @@ export default function HandoverDialog({ api, now, onClose, onOpenIncident, onEr
 
   return (
     <div className="scrim handover-scrim" role="presentation">
-      <section className="dialog dialog--wide handover" role="dialog" aria-modal="true" aria-label="Shift handover">
+      <section ref={box} tabIndex={-1} className="dialog dialog--wide handover" role="dialog" aria-modal="true" aria-label="Shift handover">
         <header className="dialog__head">
           <h2>Shift handover</h2>
           {data && <p className="muted">Prepared {clock(data.generated_at)}</p>}
@@ -63,7 +65,7 @@ export default function HandoverDialog({ api, now, onClose, onOpenIncident, onEr
         )}
         <div className="dialog__actions">
           <button type="button" className="btn btn--ghost" onClick={() => window.print()} disabled={!data}>Print</button>
-          <button type="button" className="btn btn--primary" onClick={onClose}>Close</button>
+          <button type="button" className="btn btn--primary" onClick={onClose} data-autofocus>Close</button>
         </div>
       </section>
     </div>

@@ -67,8 +67,9 @@ input::placeholder, textarea::placeholder { color: var(--color-muted); }
 .tag--ok { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
 
 /* ---------- sign in ---------- */
-.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--space-3xl);
+.login { position: relative; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--space-3xl);
   max-width: var(--container); margin-inline: auto; padding: var(--space-3xl) var(--gutter); }
+.login__theme { position: absolute; top: var(--space-md); right: var(--space-md); }
 .login__brand { display: grid; gap: var(--space-lg); }
 .login__mark { width: 56px; height: 56px; border: var(--rule-bar) solid var(--color-ink); background: var(--color-accent); }
 .login__brand h1 { font-size: min(4.75rem, 8vw); max-width: none; line-height: 0.98; letter-spacing: var(--tracking-display); }
@@ -248,6 +249,7 @@ input::placeholder, textarea::placeholder { color: var(--color-muted); }
 .outcome input { width: 18px; min-height: 18px; margin-top: var(--space-3xs); flex-shrink: 0; accent-color: var(--color-accent); }
 .outcome span { display: grid; gap: var(--space-3xs); }
 .outcome--off { opacity: 0.55; cursor: not-allowed; }
+.dialog:focus:not(:focus-visible), .drawer:focus:not(:focus-visible) { outline: none; } /* focus moved in by script, not by the keyboard */
 .dialog__actions { display: flex; justify-content: flex-end; gap: var(--space-xs); flex-wrap: wrap; }
 
 /* ---------- administration ---------- */

@@ -9,16 +9,23 @@ const STATUS = {
   ambulanceEnRoute: 'Ambulance en route', ambulanceOnScene: 'Ambulance on scene', transporting: 'Transporting',
   hospitalNotified: 'Hospital notified', admitted: 'Admitted', closed: 'Closed',
 };
+// The words dispatch and the crews see, not the stored codes.
+const UNIT_STATE = {
+  notified: 'alerted', accepted: 'accepted', onScene: 'on scene', cleared: 'cleared', assigned: 'dispatched', enRoute: 'en route',
+  transporting: 'carrying the patient', arrived: 'at hospital', acknowledged: 'expecting the patient', admitted: 'patient admitted',
+  diverted: 'could not take the patient',
+};
+const stateWord = (v) => UNIT_STATE[v] || String(v || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 const word = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1).replace(/_/g, ' ') : v);
 const row = (label, value) => (value === undefined || value === null || value === '' ? '' : `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`);
 
 function renderIncidentReport({ incident: i, timeline, vitals = null, notes = null }) {
   const a = i.assignment || {};
   const units = [
-    a.police && ['Police', `${a.police.name} (${a.police.state})`],
-    a.ambulance && ['Ambulance', `${a.ambulance.plate_number} (${a.ambulance.state})`],
-    ...(a.extra_ambulances || []).map((e) => ['Additional ambulance', `${e.plate_number} (${e.state})${e.hospital ? `, to ${e.hospital.name}` : ''}`]),
-    a.hospital && ['Hospital', `${a.hospital.name} (${a.hospital.state})`],
+    a.police && ['Police', `${a.police.name} (${stateWord(a.police.state)})`],
+    a.ambulance && ['Ambulance', `${a.ambulance.plate_number} (${stateWord(a.ambulance.state)})`],
+    ...(a.extra_ambulances || []).map((e) => ['Additional ambulance', `${e.plate_number} (${stateWord(e.state)})${e.hospital ? `, to ${e.hospital.name} (${stateWord(e.hospital.state)})` : ''}`]),
+    a.hospital && ['Hospital', `${a.hospital.name} (${stateWord(a.hospital.state)})`],
   ].filter(Boolean);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,7 +55,7 @@ function renderIncidentReport({ incident: i, timeline, vitals = null, notes = nu
     ${row('People hurt', i.verified_victim_count ?? i.victim_count)}
     ${row('Status', STATUS[i.status] || i.status)}
     ${row('Outcome', i.outcome)}
-    ${row('Source', i.source)}
+    ${row('Source', word(i.source))}
     ${row('Location', `${i.location_label ? `${i.location_label}, ` : ''}${Number(i.lat).toFixed(5)}, ${Number(i.lng).toFixed(5)} (${i.location_accuracy})`)}
     ${row('Police case number', i.case_reference)}
     ${row('Caller', i.reporter_phone)}
@@ -62,7 +69,7 @@ function renderIncidentReport({ incident: i, timeline, vitals = null, notes = nu
   </tbody></table>` : ''}
   <h2>Timeline</h2>
   <table><thead><tr><th>Time</th><th>What happened</th><th>By</th><th>Note</th></tr></thead><tbody>
-  ${timeline.map((t) => `<tr><td>${esc(clock(t.created_at))}</td><td>${esc(String(t.event).replace(/_/g, ' '))}</td><td>${esc(t.actor_name || t.actor_role)}</td><td>${esc(t.note ?? '')}</td></tr>`).join('')}
+  ${timeline.map((t) => `<tr><td>${esc(clock(t.created_at))}</td><td>${esc(word(t.event))}</td><td>${esc(t.actor_name || t.actor_role)}</td><td>${esc(t.note ?? '')}</td></tr>`).join('')}
   </tbody></table>
   ${notes && notes.length ? `<h2>Dispatcher notes</h2>
   <table><thead><tr><th>Time</th><th>Note</th><th>By</th><th>Follow-up</th></tr></thead><tbody>

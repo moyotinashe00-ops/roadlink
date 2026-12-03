@@ -215,6 +215,23 @@ describe('shift handover and the wall board', () => {
     expect(await within(dialog).findByText('No open follow-ups.')).toBeInTheDocument();
   });
 
+  it('moves focus into the handover, keeps Tab inside it, and closes it with Escape', async () => {
+    signIn();
+    installFetch({ 'GET /analytics/handover': () => ({ generated_at: '2026-10-18T14:00:00.000Z', open: [], followups: [] }) });
+    render(<App />);
+    const user = userEvent.setup();
+    const opener = await screen.findByRole('button', { name: 'Handover' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Shift handover' });
+    await within(dialog).findByText('No open follow-ups.');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    for (let i = 0; i < 4; i += 1) await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Shift handover' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('opens the wall board and leaves it with Escape', async () => {
     signIn();
     installFetch();
