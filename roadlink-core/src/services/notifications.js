@@ -25,9 +25,13 @@ function fanout(row, event, name = 'incident:update') {
   if (row.police_unit_id) io.to(`police:${row.police_unit_id}`).emit(name, { event, incident: staffView(row, 'police') });
   if (row.ambulance_id) io.to(`ambulance:${row.ambulance_id}`).emit(name, { event, incident: staffView(row, 'ambulance') });
   // Each extra crew gets a view in which "the ambulance" is itself.
+  const extraHospitals = new Set();
   for (const e of extraAmbulances(row)) {
     io.to(`ambulance:${e.ambulance_id}`).emit(name, { event, incident: staffView(row, 'ambulance', { ambulanceId: e.ambulance_id }) });
+    if (e.hospital && e.hospital.hospital_id !== row.hospital_id) extraHospitals.add(e.hospital.hospital_id);
   }
+  // A hospital receiving only an additional crew gets its own view of that patient.
+  for (const hid of extraHospitals) io.to(`hospital:${hid}`).emit(name, { event, incident: staffView(row, 'hospital', { hospitalId: hid }) });
   if (row.hospital_id) io.to(`hospital:${row.hospital_id}`).emit(name, { event, incident: staffView(row, 'hospital') });
   io.to(`incident:${row.id}`).emit(name, { event, incident: publicView(row) });
 }
@@ -67,7 +71,7 @@ function getFcm() {
  * Push is best-effort: it never throws into the request that triggered it.
  */
 async function pushToResource(kind, resourceId, { title, body, data = {} }) {
-  if (!resourceId) return;
+  if (!resourceId || config.trainingMode) return; // a practice server never alerts a real phone
   const column = { police: 'police_unit_id', ambulance: 'ambulance_id', hospital: 'hospital_id' }[kind];
   if (!column) return;
   try {

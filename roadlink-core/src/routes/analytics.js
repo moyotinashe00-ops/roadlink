@@ -95,6 +95,9 @@ router.get('/response-times', validate(period, 'query'), async (req, res) => {
   });
 });
 
+/** GET /analytics/handover — open incidents and every follow-up still to do, for the next shift. */
+router.get('/handover', async (req, res) => res.json(await require('../services/incidentService').handover(req.user)));
+
 /** GET /analytics/incidents.csv?from&to — one line per incident with every stage time, for a spreadsheet. */
 router.get('/incidents.csv', validate(period, 'query'), async (req, res) => {
   const [from, to] = range(req.valid.query);

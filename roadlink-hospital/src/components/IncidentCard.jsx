@@ -57,12 +57,16 @@ export default function IncidentCard({ incident, now, index, isNew, busy, freeBa
         <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
       </header>
       {hospital.bay_reserved && <p className="card__bay" data-testid="bay-held">Trauma bay held for this patient</p>}
+      {hospital.role === 'additional' && (
+        <p className="card__extra" data-testid="additional-crew">One of several patients from this crash. This crew&rsquo;s patient comes to you; the others go elsewhere.</p>
+      )}
 
       <div className="card__body">
         <EtaRing hospital={hospital} ambulanceState={amb && amb.state} now={now} />
         <dl className="facts">
           <div>
-            <dt>Patients</dt>
+            {/* An extra crew brings one of the crash's patients; the count is everyone hurt at the scene. */}
+            <dt>{hospital.role === 'additional' ? 'Hurt at the scene' : 'Patients'}</dt>
             <dd>{patients}{incident.verified_victim_count != null && <small> confirmed by police</small>}</dd>
           </div>
           <div>

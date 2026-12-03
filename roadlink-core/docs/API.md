@@ -46,6 +46,7 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 | `GET /incidents/:id/recommendations` | dispatcher, admin | `{ ambulances[], hospitals[], police[] }` ranked by distance; hospitals with no free trauma bays are ranked last |
 | `POST /incidents/:id/photo` | none | multipart field `photo` (JPEG/PNG/WebP, ≤ 5 MB, content verified). One per incident |
 | `GET /incidents/:id/photo` | assigned staff | |
+| `GET /incidents/:id/report` | staff who can see the incident | A printable HTML report (print it, or save it as a PDF from the browser) for the police case file and for review: facts, assignments, timeline, crew vitals and dispatcher notes. Police get it without vitals and notes. Sent with a strict Content-Security-Policy and no scripts |
 
 ### Police
 | Path | Notes |
@@ -63,9 +64,13 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 | `POST /incidents/:id/police` | `{ police_unit_id? }`  alert a police unit by hand: omit the id for the nearest other unit. Refused with `409 POLICE_ON_JOB` once a unit has accepted or arrived, `409 ALREADY_ASSIGNED` for the unit already alerted, `409 NO_POLICE_AVAILABLE` when nobody can be found. The unit passed over is never offered the incident again by automatic escalation. Police recommendations are `{ id, name, is_available, distance_m, eta_minutes, location_stale }`, available units first |
 | `POST /incidents/:id/ambulance` | `{ ambulance_id?, force? }` — omit `ambulance_id` to take the best available ambulance: recent GPS first, then nearest (a position older than `STALE_LOCATION_MIN` is only used when nothing fresher is free). Atomic: two dispatchers cannot claim the same ambulance (loser gets `409 AMBULANCE_UNAVAILABLE`). Replacing an ambulance that is already on scene or transporting is refused with `409 AMBULANCE_ON_JOB` unless `force: true` (for example a breakdown). Returns `eta_minutes` and `eta_source` (`road` from OSRM when `ROUTING_URL` is set, otherwise `estimate`) |
 | `POST /incidents/:id/ambulances` | `{ ambulance_id? }` — send **one more** ambulance once the lead one is assigned (bus crash, pile-up). Omit the id for the nearest free one. `201` with the incident and `added: { ambulance_id, plate_number, eta_minutes, eta_source }`. `409 NO_LEAD_AMBULANCE` before the first ambulance, `409 TOO_MANY_AMBULANCES` past `MAX_EXTRA_AMBULANCES`, `409 AMBULANCE_UNAVAILABLE` for a busy one. The incident lists them in `assignment.extra_ambulances[]`, each with its own `state` and ETA |
+| `POST /incidents/:id/ambulances/:ambulanceId/hospital` | `{ hospital_id }` send an **extra** crew's patient to a different hospital from the lead patient (the lead hospital is full, or a burns or paediatric case). Shown in `assignment.extra_ambulances[].hospital`. That hospital sees the patient on its board (`assignment.hospital.role: "additional"`), can acknowledge, hold a bay, divert and admit it, and the crew's app shows its own destination. `409 AMBULANCE_ON_JOB` once the crew has arrived |
+| `GET /incidents/:id/notes` | `{ notes: [{ id, body, follow_up, author, created_at, done_at, done_by }] }`. Dispatcher notes are seen only by dispatch and admin. Works on closed incidents |
+| `POST /incidents/:id/notes` | `{ body (1–500), follow_up? }` → `201 { notes }`. The timeline records `dispatch_note_added`, never the text, because police and hospitals read the timeline. Each incident carries `open_followups`, the number of follow-ups not yet ticked off |
+| `PATCH /incidents/:id/notes/:noteId` | `{ done }` ticks a follow-up off (or back on) → `{ notes }` |
 | `DELETE /incidents/:id/ambulances/:ambulanceId` | stand an extra crew down; the ambulance is free again. `409 AMBULANCE_ON_JOB` once that crew is carrying a patient |
 | `POST /incidents/:id/hospital` | `{ hospital_id? }` — omit to take the top recommendation. Returns `eta_minutes` and `warnings[]` (e.g. no free bays) |
-| `POST /incidents/:id/close` | `{ outcome?: completed\|no_transport\|false_alarm\|cancelled, note? }`. `completed` requires hospital admission first; use `no_transport` when nobody is taken to hospital (for example a fatality). Releases every ambulance (lead and extra) and the police unit, and gives back a trauma bay held for a patient who never arrived |
+| `POST /incidents/:id/close` | `{ outcome?: completed\|no_transport\|false_alarm\|cancelled, note? }`. `completed` requires hospital admission first; use `no_transport` when nobody is taken to hospital (for example a fatality). Releases every ambulance (lead and extra) and the police unit, and gives back every trauma bay held for a patient who never arrived, the extra crews' bays included |
 
 ### Ambulance crew
 | Path | Notes |
@@ -109,6 +114,7 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 |---|---|
 | `GET /analytics/response-times?from&to` | per stage (`report_to_police_accepted`, `report_to_police_on_scene`, `report_to_ambulance_assigned`, `ambulance_assigned_to_on_scene`, `report_to_ambulance_on_scene`, `report_to_hospital_admission`): `n`, `avg_s`, `p50_s` (median), `p90_s`. Also `eta_accuracy { n, mean_error_min, mean_abs_error_min, within_3_min_pct }` (lead crew, ETA vs real arrival) and `severity_corrected` |
 | `GET /analytics/incidents.csv?from&to` | one line per incident with every stage time, for a spreadsheet |
+| `GET /analytics/handover` | the shift handover: `{ generated_at, open: [incident], followups: [{ incident_id, reference_number, status, severity, id, body, author, created_at }] }`, every open incident and every follow-up nobody has ticked off |
 | `GET /analytics/hotspots?days=90&radius_m=250&min_count=2` | accident black spots: incidents within `radius_m` of each other grouped, with centre, `count`, per-severity counts, `last_at` and a weighted `score` (fatal 5, critical 3, serious 2, minor 1). False alarms are left out |
 
 ## USSD
@@ -118,6 +124,19 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 ## SMS
 
 `POST /sms?key=<SMS_SECRET>` — Africa's Talking inbound-SMS format (form-encoded `from, to, text, date, id`). The text is read loosely, for example `ACCIDENT Mbare 3 bleeding`: any known area name, the first number as the number hurt, and words like *dead*, *unconscious*, *bleeding* or *minor* for severity (unknown wording counts as serious). Returns `{ reply, sent, incident }`; `reply` is also sent back by SMS when `AT_USERNAME` and `AT_API_KEY` are set. Like USSD reports, SMS reports are `approximate` and keep the sender's number.
+
+### Text messages to the reporter
+
+When a report carries a phone number (USSD, SMS and phoned-in reports), the reporter gets a text when the first
+ambulance is on its way and when the incident is closed. Sent through Africa's Talking when `AT_USERNAME` and
+`AT_API_KEY` are set, otherwise logged. `SMS_FOLLOWUP=false` turns these off.
+
+## Training mode
+
+`TRAINING_MODE=true` makes a practice server for teaching new dispatchers, crews and hospital staff: no push
+notification and no SMS leaves the server, `GET /health` returns `{ status: "ok", training: true }`, and both web apps
+show a training banner. `npm run training:seed` fills it with a set of practice incidents (it refuses to run unless
+`TRAINING_MODE` is on).
 
 ## Rate limits
 
@@ -135,8 +154,9 @@ Connect to the server root. Staff: `io(url, { auth: { token } })`. Citizens: con
 | `resource:location` | dispatch/admin | `{ kind: 'ambulance'\|'police', id, lat, lng, at }` |
 | `hospital:capacity` | dispatch/admin | hospital row |
 | `auth:expired` | the staff socket | sent just before the server disconnects it |
+| `presence` | dispatch/admin | `{ viewers: [{ user_id, name, incident_id }] }`: which incident each dispatcher has open, so two people do not work the same call without knowing. A desk socket announces its own with `socket.emit('viewing', incidentId \| null)`; the server forgets it on disconnect |
 
-`event` values on the socket: `incident_created`, `duplicate_report_merged`, `police_notified`, `police_accepted`, `police_declined`, `police_assigned`, `police_escalated`, `police_unresponsive`, `police_on_scene`, `scene_updated`, `scene_cleared`, `case_reference_recorded`, `ambulance_assigned`, `ambulance_en_route`, `ambulance_on_scene`, `ambulance_transporting`, `ambulance_arrived_at_hospital`, `hospital_notified`, `hospital_acknowledged`, `patient_admitted`, `incident_closed`, `photo_attached`.
+`event` values on the socket: `incident_created`, `duplicate_report_merged`, `police_notified`, `police_accepted`, `police_declined`, `police_assigned`, `police_escalated`, `police_unresponsive`, `police_on_scene`, `scene_updated`, `scene_cleared`, `case_reference_recorded`, `ambulance_assigned`, `ambulance_en_route`, `ambulance_on_scene`, `ambulance_transporting`, `ambulance_arrived_at_hospital`, `hospital_notified`, `hospital_acknowledged`, `patient_admitted`, `incident_closed`, `photo_attached`, `extra_ambulance_assigned`, `extra_ambulance_released`, `dispatch_note_added`. Sending an extra crew to its own hospital raises `hospital_notified` with the crew's plate in the timeline note.
 
 The audit trail (`GET /incidents/:id/timeline`) is slightly finer-grained: it also distinguishes `ambulance_reassigned`, `hospital_reassigned` and `incident_closed_completed|no_transport|false_alarm|cancelled`.
 

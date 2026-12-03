@@ -32,10 +32,11 @@ token = me.token;
 ok(`dispatcher signs in (${me.user.name})`);
 
 // --- live feed, exactly as the console connects
-const events = []; const moves = []; let status = null;
+const events = []; const moves = []; let status = null; let viewers = [];
 const rt = connectRealtime({
   baseUrl: BASE, token,
   onEvent: (e) => events.push(e), onResource: (p) => moves.push(p), onStatus: (s) => { status = s; },
+  onPresence: (v) => { viewers = v; },
 });
 await waitFor('live connection', () => status === 'online');
 ok('live connection opens with the dispatcher token');
@@ -123,6 +124,43 @@ assert.equal(withHospital.assignment.hospital.hospital_id, hosp.id);
 assert.ok(withHospital.assignment.hospital.name);
 await waitFor('hospital_notified', () => events.find((e) => e.incident.id === created.id && e.event === 'hospital_notified'));
 ok(`${withHospital.assignment.hospital.name} assigned and notified live`);
+
+// --- round 3: a second crew to its own hospital, notes, the handover, the printable report, presence
+const extraCrew = (await api.recommendations(created.id)).ambulances[0];
+const withExtra = await api.addAmbulance(created.id, extraCrew.id);
+assert.ok(withExtra.assignment.extra_ambulances.some((x) => x.ambulance_id === extraCrew.id), 'the extra crew is listed');
+const otherHosp = recs.hospitals.find((h) => h.id !== hosp.id);
+const split = await api.assignCrewHospital(created.id, extraCrew.id, otherHosp.id);
+const extraRow = split.assignment.extra_ambulances.find((x) => x.ambulance_id === extraCrew.id);
+assert.equal(extraRow.hospital?.hospital_id, otherHosp.id);
+for (const f of ['name', 'state', 'bay_reserved']) assert.ok(f in extraRow.hospital, `extra crew hospital needs ${f}`);
+ok(`a second crew is sent to ${extraRow.hospital.name} while the first patient goes to ${withHospital.assignment.hospital.name}`);
+
+let notes = await api.addNote(created.id, 'Phone the family at 14:00', true);
+const note = notes.find((n) => n.body === 'Phone the family at 14:00');
+for (const f of ['id', 'body', 'follow_up', 'author', 'created_at', 'done_at']) assert.ok(f in note, `note needs ${f}`);
+const handover = await api.handover();
+assert.ok(handover.generated_at && Array.isArray(handover.open));
+assert.ok(handover.followups.some((f) => f.id === note.id && f.reference_number === created.reference_number), 'the follow-up is on the handover');
+assert.ok((await api.listIncidents('all', 100)).find((i) => i.id === created.id).open_followups === 1, 'the board counts open follow-ups');
+notes = await api.setNoteDone(created.id, note.id, true);
+assert.ok(notes.find((n) => n.id === note.id).done_at);
+assert.ok(!(await api.handover()).followups.some((f) => f.id === note.id), 'a ticked follow-up leaves the handover');
+const tl = await api.timeline(created.id);
+assert.ok(tl.some((r) => r.event === 'dispatch_note_added') && !tl.some((r) => String(r.note || '').includes('14:00')), 'the timeline records a note, never its text');
+ok('a follow-up note reaches the handover and the board, leaves when ticked, and its text stays off the timeline');
+
+const report = await api.reportHtml(created.id);
+const html = await report.text();
+assert.ok(/text\/html/.test(report.type) && html.includes(created.reference_number) && html.includes('Phone the family'), 'the report holds the incident and the desk notes');
+ok('the printable report downloads as HTML with the reference and notes');
+
+rt.setViewing(created.id);
+await waitFor('presence', () => viewers.some((v) => v.incident_id === created.id && v.name === me.user.name));
+rt.setViewing(null);
+const health = await api.health();
+assert.equal(health.status, 'ok');
+ok(`presence shows who has the incident open; health says ${health.training ? 'training' : 'live'} server`);
 
 // --- closing
 await assert.rejects(() => api.close(created.id, 'completed'), (e) => e.code === 'NOT_ADMITTED');

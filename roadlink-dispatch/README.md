@@ -30,6 +30,19 @@ sends ambulances and hospitals, enters reports that callers phone in, and closes
 - **Close with an outcome:** completed (only after the hospital confirms admission), no transport, false alarm or
   cancelled.
 - **Read the full timeline** and see the scene photo and the caller's number.
+- **Send several crews to several hospitals.** Each extra ambulance has its own hospital picker, for when the lead
+  hospital is full or a patient needs a burns or children's unit. The panel warns when no suggested hospital has a free
+  trauma bay.
+- **Keep notes.** Notes on an incident are seen only by dispatch. Tick *Follow up next shift* and the note stays on the
+  shift handover until someone ticks it off; the board shows "2 to do" on that incident.
+- **Hand over the shift.** *Handover* lists every open incident with what it still lacks and every open follow-up, and
+  prints on one page.
+- **Print a report** of any incident for the police case file or a review (the browser saves it as a PDF).
+- **See who else is on it.** When another dispatcher has the same incident open, the board and the panel say so.
+- **Put the board on the wall.** *Wall view* (or the `#wall` address) shows a read-only board in large type for a TV
+  across the room. Escape leaves it.
+- **Switch to night colours** with *Dark*; the choice is remembered on that computer.
+- **Practise safely.** On a training server (`TRAINING_MODE`) a banner says so and no real unit is alerted.
 
 Dispatchers and administrators can sign in. Other roles are turned away with a clear message.
 
@@ -58,13 +71,15 @@ To use another backend, set `VITE_API_URL=http://host:3000`. The origin of this 
 the backend's `CORS_ORIGINS`; the example `.env` and the Docker setup already include it.
 
 The map uses OpenStreetMap tiles, so the machine needs internet access to show the street map. Everything else works
-without it.
+without it. Tiles the console has already shown are kept by a small service worker (`public/tile-sw.js`, production
+builds only), so a short internet outage does not blank the map. A busy control room should run its own tile server and
+set `VITE_TILE_URL` (see `.env.example`): the public OpenStreetMap servers ask heavy users to.
 
 ## Checks
 
 ```bash
 npm run lint
-npm test           # 44 tests: ordering, the API client, dispatch flows and the admin screens
+npm test           # 72 tests: ordering, the API client, dispatch flows, notes, handover, wall view, the admin screens
 npm run build
 npm run contract   # needs the backend running: the console's own API and live-feed code against the real server
 ```

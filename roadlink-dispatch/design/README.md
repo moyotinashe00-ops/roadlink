@@ -14,5 +14,10 @@ Every colour, size and space is a token in [`../src/tokens.css`](../src/tokens.c
 | Console: board, map, incident panel | `dispatch-console.png` |
 | Phoned-in report | `dispatch-new-report.png` |
 | Admin summary: response times | `dispatch-admin-summary.png` |
+| Extra crews, each with its own hospital | `dispatch-crew-hospitals.png` |
+| Dispatcher notes and the report button | `dispatch-notes.png` |
+| Shift handover | `dispatch-handover.png` |
+| Wall view for a control-room TV | `dispatch-wall-view.png` |
+| Night colours | `dispatch-console-night.png` |
 
-The map is blank in these captures because they were taken without internet access to the OpenStreetMap tiles.
+These were taken on a training server, which is why the amber training banner shows. The map is blank in these captures because they were taken without internet access to the OpenStreetMap tiles.

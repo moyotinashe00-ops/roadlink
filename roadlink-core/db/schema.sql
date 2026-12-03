@@ -233,3 +233,34 @@ CREATE UNLOGGED TABLE IF NOT EXISTS rate_limit_hits (
 -- Reports that arrive by SMS.
 ALTER TABLE incidents DROP CONSTRAINT IF EXISTS incidents_source_check;
 ALTER TABLE incidents ADD CONSTRAINT incidents_source_check CHECK (source IN ('app', 'ussd', 'voice', 'sms'));
+
+-- ---------------------------------------------------------------------------
+-- Round 3 (December 2026)
+-- ---------------------------------------------------------------------------
+
+-- Dispatcher notes on an incident. A note marked `follow_up` is a promise ("call the caller back", "chase the
+-- tow truck") that stays on the shift handover list until someone ticks it off. Notes are for the dispatch desk
+-- only: the timeline records that a note was added, never its text (police and hospitals can read the timeline).
+CREATE TABLE IF NOT EXISTS incident_notes (
+  id          BIGSERIAL PRIMARY KEY,
+  incident_id UUID NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  author_id   UUID REFERENCES users(id),
+  body        TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+  follow_up   BOOLEAN NOT NULL DEFAULT FALSE,
+  done_at     TIMESTAMPTZ,
+  done_by     UUID REFERENCES users(id),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS incident_notes_incident_idx ON incident_notes (incident_id, created_at);
+CREATE INDEX IF NOT EXISTS incident_notes_open_idx ON incident_notes (incident_id) WHERE follow_up AND done_at IS NULL;
+
+-- Each additional ambulance can take its patient to its own hospital (one crash, several patients, several
+-- emergency departments). Same states and bay handling as the lead hospital in `assignments`.
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_id UUID REFERENCES hospitals(id);
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_state TEXT
+  CHECK (hospital_state IN ('notified', 'acknowledged', 'admitted', 'diverted'));
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_eta_minutes INT;
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_assigned_at TIMESTAMPTZ;
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS bay_reserved BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_note TEXT;
+CREATE INDEX IF NOT EXISTS extra_amb_hospital_idx ON incident_extra_ambulances (hospital_id) WHERE released_at IS NULL;

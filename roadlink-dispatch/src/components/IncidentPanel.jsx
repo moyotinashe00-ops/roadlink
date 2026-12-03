@@ -51,6 +51,69 @@ function Timeline({ api, incidentId, version }) {
   );
 }
 
+/** Dispatcher notes. Only the desk sees the text; a follow-up stays on the shift handover until it is ticked off. */
+function Notes({ api, incidentId, version, onError }) {
+  const [rows, setRows] = useState(null);
+  const [body, setBody] = useState('');
+  const [followUp, setFollowUp] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [writing, setWriting] = useState(false);
+  useEffect(() => { setWriting(false); setBody(''); setFollowUp(false); }, [incidentId]);
+  useEffect(() => {
+    let live = true;
+    api.notes(incidentId).then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, [api, incidentId, version]);
+  async function add(e) {
+    e.preventDefault();
+    const text = body.trim();
+    if (!text) return;
+    setSaving(true);
+    try { setRows(await api.addNote(incidentId, text, followUp)); setBody(''); setFollowUp(false); setWriting(false); } catch (err) { onError(err); } finally { setSaving(false); }
+  }
+  async function tick(n) {
+    try { setRows(await api.setNoteDone(incidentId, n.id, !n.done_at)); } catch (err) { onError(err); }
+  }
+  return (
+    <>
+      {!rows ? <p className="muted">Loading&hellip;</p> : rows.length === 0 ? <p className="muted">No notes yet.</p> : (
+        <ul className="notes">
+          {rows.map((n) => (
+            <li key={n.id} className={`note${n.done_at ? ' note--done' : ''}`}>
+              <div>
+                <p className="note__body">{n.body}</p>
+                <small className="muted">{n.author || 'Dispatcher'}, {clock(n.created_at)}{n.done_at ? `. Done by ${n.done_by || 'dispatcher'} at ${clock(n.done_at)}` : ''}</small>
+              </div>
+              {n.follow_up && (
+                <label className="note__tick">
+                  <input type="checkbox" checked={!!n.done_at} onChange={() => tick(n)} />
+                  <span>{n.done_at ? 'Done' : 'To do'}</span>
+                </label>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!writing ? (
+        <button type="button" className="btn btn--ghost" onClick={() => setWriting(true)}>+ Add a note</button>
+      ) : (
+      <form className="note-form" onSubmit={add}>
+        <label className="visually-hidden" htmlFor={`note-${incidentId}`}>New note</label>
+        <textarea id={`note-${incidentId}`} autoFocus rows={2} maxLength={500} value={body} placeholder="Phoned Parirenyatwa, bay confirmed"
+          onChange={(e) => setBody(e.target.value)} />
+        <div className="note-form__row">
+          <label className="check"><input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} /> <span>Follow up next shift</span></label>
+          <span className="note-form__btns">
+            <button className="btn btn--ghost" type="button" onClick={() => setWriting(false)}>Cancel</button>
+            <button className="btn" type="submit" disabled={saving || !body.trim()}>Save note</button>
+          </span>
+        </div>
+      </form>
+      )}
+    </>
+  );
+}
+
 function Section({ title, tone, children, aside }) {
   return (
     <section className={`sect${tone ? ` sect--${tone}` : ''}`}>
@@ -60,7 +123,7 @@ function Section({ title, tone, children, aside }) {
   );
 }
 
-export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRequest, onError }) {
+export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRequest, onError, alsoOpenBy = [] }) {
   const open = incident.status !== 'closed';
   const a = incident.assignment || {};
   const sev = SEVERITY[incident.severity] || SEVERITY.minor;
@@ -72,6 +135,8 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
   const committed = !!a.ambulance && COMMITTED.includes(a.ambulance.state);
 
   const [recs, setRecs] = useState(null);
+  const [recsFailed, setRecsFailed] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [choosingPolice, setChoosingPolice] = useState(false);
@@ -80,7 +145,8 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
   const [showTimeline, setShowTimeline] = useState(false);
 
   const loadRecs = useCallback(async () => {
-    try { setRecs(await api.recommendations(incident.id)); } catch (e) { onError(e); }
+    setRecsFailed(false);
+    try { setRecs(await api.recommendations(incident.id)); } catch (e) { setRecsFailed(true); onError(e); }
   }, [api, incident.id, onError]);
 
   const extras = a.extra_ambulances || [];
@@ -94,11 +160,28 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
   const assignAmbulance = (ambulanceId) => act(() => api.assignAmbulance(incident.id, { ambulanceId, force: committed }));
   const assignPolice = (policeUnitId) => act(() => api.assignPolice(incident.id, policeUnitId));
   const assignHospital = (hospitalId) => act(() => api.assignHospital(incident.id, hospitalId));
+  const assignCrewHospital = (ambulanceId, hospitalId) => act(() => api.assignCrewHospital(incident.id, ambulanceId, hospitalId));
+
+  // Opens the printable report in a new tab; the browser prints it or saves it as a PDF.
+  async function printReport() {
+    setPrinting(true);
+    try {
+      const blob = await api.reportHtml(incident.id);
+      const url = URL.createObjectURL(new Blob([blob], { type: 'text/html' }));
+      const w = window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (!w) onError(new Error('The browser blocked the report window. Allow pop-ups for this site and try again.'));
+    } catch (e) { onError(e); } finally { setPrinting(false); }
+  }
   const addAmbulance = (ambulanceId) => act(() => api.addAmbulance(incident.id, ambulanceId));
   const releaseAmbulance = (ambulanceId) => act(() => api.releaseAmbulance(incident.id, ambulanceId));
   const diverted = a.hospital?.state === 'diverted';
 
   const choosingAmbulance = open && (!a.ambulance || replacing);
+  const recsPending = !recs && (recsFailed
+    ? <p className="warn">Suggestions could not be loaded. <button className="btn btn--ghost" onClick={loadRecs}>Retry</button></p>
+    : <p className="muted">Loading&hellip;</p>);
+  const noFreeBay = !!recs && recs.hospitals?.length > 0 && !recs.hospitals.some((h) => h.has_capacity);
   const blocked = busy || (committed && !breakdown);
 
   return (
@@ -110,6 +193,9 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
         </div>
         <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
       </header>
+      {alsoOpenBy.length > 0 && (
+        <p className="also-open" data-testid="also-open">Also open on {alsoOpenBy.join(', ')}&rsquo;s screen.</p>
+      )}
       {incident.severity_confirmed && (
         <p className="muted" data-testid="severity-provenance">
           Confirmed by police at the scene.{incident.reported_severity && incident.reported_severity !== incident.severity
@@ -151,7 +237,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
               <span className="muted">Police units, available first</span>
               <button className="btn btn--primary" disabled={busy} onClick={() => assignPolice(undefined)}>Alert nearest</button>
             </div>
-            {!recs ? <p className="muted">Loading&hellip;</p> : (
+            {!recs ? recsPending : (
               <ul className="recs">
                 {(recs.police || []).filter((p) => p.id !== policeId).map((p) => (
                   <li key={p.id} className="rec">
@@ -185,8 +271,22 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
                 <strong>{x.plate_number}</strong>
                 <span className="state">{AMBULANCE_STATE[x.state] || x.state}</span>
                 {x.eta_minutes != null && !COMMITTED.includes(x.state) && <span className="eta">ETA {etaLabel(x.eta_minutes, x.eta_source)}</span>}
+                {x.hospital && (
+                  <span className="crew__dest">to {x.hospital.name}{x.hospital.bay_reserved ? ', bay ready' : ''}{x.hospital.state === 'diverted' ? ', diverted' : ''}</span>
+                )}
                 {open && !['transporting', 'arrived'].includes(x.state) && (
                   <button className="btn btn--ghost" disabled={busy} onClick={() => releaseAmbulance(x.ambulance_id)}>Stand down</button>
+                )}
+                {open && recs && recs.hospitals.length > 0 && !['arrived'].includes(x.state) && (
+                  <label className="crew__pick">
+                    <span className="visually-hidden">Hospital for {x.plate_number}</span>
+                    <select value="" disabled={busy} onChange={(e) => e.target.value && assignCrewHospital(x.ambulance_id, e.target.value)}>
+                      <option value="">{x.hospital ? 'Change hospital' : 'Choose hospital'}</option>
+                      {recs.hospitals.filter((h) => h.id !== x.hospital?.hospital_id).map((h) => (
+                        <option key={h.id} value={h.id}>{h.name}: {h.trauma_bays_free} free</option>
+                      ))}
+                    </select>
+                  </label>
                 )}
               </li>
             ))}
@@ -203,7 +303,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
               <span className="muted">Another crew, closest first</span>
               <button className="btn btn--primary" disabled={busy} onClick={() => addAmbulance(undefined)}>Send nearest</button>
             </div>
-            {!recs ? <p className="muted">Loading&hellip;</p> : recs.ambulances.length === 0 ? (
+            {!recs ? recsPending : recs.ambulances.length === 0 ? (
               <p className="warn">No other ambulance is available right now.</p>
             ) : (
               <ul className="recs">
@@ -232,7 +332,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
               <span className="muted">Available ambulances, closest first</span>
               <button className="btn btn--primary" disabled={blocked} onClick={() => assignAmbulance(undefined)}>Auto-assign best</button>
             </div>
-            {!recs ? <p className="muted">Loading&hellip;</p> : recs.ambulances.length === 0 ? (
+            {!recs ? recsPending : recs.ambulances.length === 0 ? (
               <p className="warn">No ambulance is available right now.</p>
             ) : (
               <ul className="recs">
@@ -269,7 +369,10 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
         {open && a.ambulance && (
           <>
             <p className="muted">{a.hospital ? 'Change hospital' : 'Hospitals, closest with free trauma bays first'}</p>
-            {!recs ? <p className="muted">Loading&hellip;</p> : (
+            {noFreeBay && (
+              <p className="warn" role="alert" data-testid="no-free-bay">No suggested hospital has a free trauma bay. Phone ahead before sending the patient.</p>
+            )}
+            {!recs ? recsPending : (
               <ul className="recs">
                 {recs.hospitals.filter((h) => h.id !== hospId).map((h) => (
                   <li key={h.id} className="rec">
@@ -287,11 +390,18 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
         )}
       </Section>
 
+      <Section title="Notes">
+        <Notes api={api} incidentId={incident.id} version={incident.updated_at} onError={onError} />
+      </Section>
+
       <Section title="Timeline" aside={<button className="btn btn--ghost" onClick={() => setShowTimeline((v) => !v)}>{showTimeline ? 'Hide' : 'Show'}</button>}>
         {showTimeline && <Timeline api={api} incidentId={incident.id} version={incident.updated_at} />}
       </Section>
 
-      {open && <button className="btn btn--danger btn--wide" onClick={onCloseRequest}>Close incident</button>}
+      <div className="panel__foot">
+        <button className="btn btn--ghost" disabled={printing} onClick={printReport}>{printing ? 'Preparing…' : 'Print report'}</button>
+        {open && <button className="btn btn--danger btn--wide" onClick={onCloseRequest}>Close incident</button>}
+      </div>
     </div>
   );
 }

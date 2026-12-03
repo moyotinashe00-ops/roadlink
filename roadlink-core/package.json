@@ -13,7 +13,9 @@
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/migrate.js --seed",
     "test": "node --test --test-force-exit --test-concurrency=1 tests/*.test.js",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "training:seed": "node scripts/training-seed.js",
+    "trial:latency": "node scripts/latency-trial.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

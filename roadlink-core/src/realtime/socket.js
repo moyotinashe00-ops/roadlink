@@ -6,6 +6,12 @@ const { getIncidentForUser } = require('../services/incidentService');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CITIZEN_WATCHES = 5;
+const DESK = ['dispatcher', 'admin'];
+
+// Who at the dispatch desk has which incident open, so two dispatchers do not work the same crash unknowingly.
+// Kept per server process (like the socket rooms): one entry per open console tab.
+const presence = new Map(); // socket id -> { user_id, name, incident_id }
+const presenceList = () => [...presence.values()].filter((p) => p.incident_id);
 
 /**
  * Realtime layer. Two kinds of client:
@@ -39,6 +45,20 @@ function attach(httpServer) {
       if (user.police_unit_id) socket.join(`police:${user.police_unit_id}`);
       if (user.ambulance_id) socket.join(`ambulance:${user.ambulance_id}`);
       if (user.hospital_id) socket.join(`hospital:${user.hospital_id}`);
+
+      if (DESK.includes(user.role)) {
+        const share = () => io.to('role:dispatcher').to('role:admin').emit('presence', { viewers: presenceList() });
+        presence.set(socket.id, { user_id: user.id, name: user.name, incident_id: null });
+        socket.emit('presence', { viewers: presenceList() });
+        // viewing(incidentId | null): the incident this console now has open.
+        socket.on('viewing', (incidentId) => {
+          const entry = presence.get(socket.id);
+          if (!entry) return;
+          entry.incident_id = typeof incidentId === 'string' && UUID.test(incidentId) ? incidentId : null;
+          share();
+        });
+        socket.on('disconnect', () => { if (presence.delete(socket.id)) share(); });
+      }
 
       // An expired token must not keep a live feed open indefinitely.
       if (socket.data.exp) {

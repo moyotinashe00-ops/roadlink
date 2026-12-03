@@ -26,11 +26,15 @@ Demo login (after `npm run db:seed` in roadlink-core): `hospital2@roadlink.zw` /
 Also: police-confirmed patient counts and hazard notes are shown on the card; a **polling fallback** (every 15 s) runs while the
 socket is down and the board re-syncs on reconnect, so a dropped connection delays updates but never loses them (SRS §7.3).
 The server only ever sends this hospital its own incidents, and never the reporter's phone number.
+When dispatch sends several crews from one crash to different hospitals, each hospital sees only the patient coming to
+it, marked "one of several patients from this crash", and acknowledges, holds a bay for, turns away or admits that
+patient on its own. *Dark* switches to night colours (remembered on that computer), and a training server
+(`TRAINING_MODE` on the backend) shows a banner so practice patients are never mistaken for real ones.
 
 ## Tests
 
 ```bash
-npm test                    # 24 tests: board logic, ETA maths, API client, and the full UI flow (network + socket mocked)
+npm test                    # 46 tests: board logic, ETA maths, API client, and the full UI flow (network + socket mocked)
 npm run contract            # NO mocks: drives this app's real api/realtime code against a running RoadLink Core
                             #   (start the backend with demo data first; set CONTRACT_API_URL if not on :3000)
 ```
@@ -42,5 +46,5 @@ npm run contract            # NO mocks: drives this app's real api/realtime code
 - Browsers only allow the alert chime after the user has interacted with the page (the sign-in click counts). If the tab is
   closed or the PC is asleep nothing alerts: use RoadLink's phone-call fallback. Web push for closed tabs is not built.
 - The session lives in `sessionStorage` (cleared when the tab closes) on purpose, for shared ED-desk machines.
-- Fonts load from Google Fonts; self-host them if the hospital network is restricted.
+- Chivo Mono is bundled with the app (no font download at run time).
 - English only for now; strings are in the components and easy to extract for Shona/Ndebele.

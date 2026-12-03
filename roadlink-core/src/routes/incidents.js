@@ -8,6 +8,7 @@ const { z } = require('zod');
 const config = require('../config');
 const svc = require('../services/incidentService');
 const { scrubImage } = require('../services/images');
+const { renderIncidentReport } = require('../services/report');
 const { insideZimbabwe } = require('../services/geo');
 const { publicView, staffView } = require('../services/views');
 const { authenticate, optionalAuth, requireRole } = require('../middleware/auth');
@@ -159,7 +160,7 @@ router.get('/:id/photo', id, authenticate, async (req, res) => {
 // ---------------------------------------------------------------------------
 const police = requireRole('police');
 // An extra ambulance crew sees itself as "the" ambulance (see staffView).
-const viewOf = (req, row) => staffView(row, req.user.role, { ambulanceId: req.user.ambulance_id });
+const viewOf = (req, row) => staffView(row, req.user.role, { ambulanceId: req.user.ambulance_id, hospitalId: req.user.hospital_id });
 const rowOut = (req, res, result) => res.json(viewOf(req, result.row));
 
 router.post('/:id/police/accept', id, authenticate, police, async (req, res) => rowOut(req, res, await svc.policeAccept(req.params.id, req.user)));
@@ -209,6 +210,40 @@ router.post('/:id/ambulances', id, authenticate, dispatcher,
     const r = await svc.assignExtraAmbulance(req.params.id, req.user, req.valid.body.ambulance_id);
     res.status(201).json({ ...viewOf(req, r.row), added: { ambulance_id: r.ambulance_id, plate_number: r.plate_number, eta_minutes: r.eta_minutes, eta_source: r.eta_source } });
   });
+
+// An additional crew's patient goes to a hospital of its own.
+router.post('/:id/ambulances/:ambulanceId/hospital', authenticate, dispatcher,
+  validate(z.object({ id: z.uuid(), ambulanceId: z.uuid() }), 'params'), validate(z.object({ hospital_id: z.uuid() })),
+  async (req, res) => {
+    const r = await svc.assignExtraHospital(req.params.id, req.user, req.params.ambulanceId, req.valid.body.hospital_id);
+    res.json({ ...viewOf(req, r.row), eta_minutes: r.eta_minutes, eta_source: r.eta_source, warnings: r.warnings });
+  });
+
+// Dispatcher notes. A note with follow_up stays on the shift handover until it is ticked off.
+router.get('/:id/notes', id, authenticate, dispatcher, async (req, res) => res.json({ notes: await svc.listNotes(req.params.id) }));
+router.post('/:id/notes', id, authenticate, dispatcher,
+  validate(z.object({ body: z.string().trim().min(1).max(500), follow_up: z.boolean().optional() })),
+  async (req, res) => {
+    await svc.addNote(req.params.id, req.user, req.valid.body);
+    res.status(201).json({ notes: await svc.listNotes(req.params.id) });
+  });
+router.patch('/:id/notes/:noteId', authenticate, dispatcher,
+  validate(z.object({ id: z.uuid(), noteId: z.coerce.number().int().positive() }), 'params'), validate(z.object({ done: z.boolean() })),
+  async (req, res) => {
+    await svc.setNoteDone(req.params.id, req.user, req.valid.params.noteId, req.valid.body.done);
+    res.json({ notes: await svc.listNotes(req.params.id) });
+  });
+
+// A printable report (HTML, print to PDF) for the police case file and for review. Police see no vitals or notes.
+router.get('/:id/report', id, authenticate, requireRole('dispatcher', 'admin', 'police'), async (req, res) => {
+  const incident = await svc.getIncidentForUser(req.params.id, req.user);
+  const timeline = await svc.getTimeline(req.params.id, req.user);
+  const desk = req.user.role !== 'police';
+  const vitals = desk ? await svc.getVitals(req.params.id, req.user) : null;
+  const notes = desk ? await svc.listNotes(req.params.id) : null;
+  res.type('html').set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'")
+    .send(renderIncidentReport({ incident, timeline, vitals, notes }));
+});
 
 router.delete('/:id/ambulances/:ambulanceId', authenticate, dispatcher,
   validate(z.object({ id: z.uuid(), ambulanceId: z.uuid() }), 'params'),

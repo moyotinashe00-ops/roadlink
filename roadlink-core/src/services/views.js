@@ -31,7 +31,18 @@ function milestones(r) {
 function extraAmbulances(r) {
   const x = typeof r.extra_ambulances === 'string' ? JSON.parse(r.extra_ambulances) : r.extra_ambulances;
   return Array.isArray(x)
-    ? x.map((e) => ({ ambulance_id: e.ambulance_id, plate_number: e.plate_number, state: e.state, eta_minutes: e.eta_minutes, eta_source: e.eta_source, assigned_at: iso(e.assigned_at) }))
+    ? x.map((e) => ({
+      ambulance_id: e.ambulance_id, plate_number: e.plate_number, state: e.state, eta_minutes: e.eta_minutes, eta_source: e.eta_source,
+      assigned_at: iso(e.assigned_at),
+      // This crew's own destination, when dispatch sent its patient somewhere other than the lead hospital.
+      hospital: e.hospital_id
+        ? {
+          hospital_id: e.hospital_id, name: e.hospital_name, state: e.hospital_state, eta_minutes: e.hospital_eta_minutes,
+          assigned_at: iso(e.hospital_assigned_at), phone: e.hospital_phone, lat: e.hospital_lat, lng: e.hospital_lng,
+          bay_reserved: Boolean(e.bay_reserved), note: e.hospital_note || null,
+        }
+        : null,
+    }))
     : [];
 }
 
@@ -100,13 +111,28 @@ function staffView(r, audience, opts = {}) {
     },
   };
 
+  // An additional crew sees itself as "the" ambulance, heading to its own hospital if dispatch gave it one.
   const mine = opts.ambulanceId && opts.ambulanceId !== r.ambulance_id ? extras.find((e) => e.ambulance_id === opts.ambulanceId) : null;
   if (mine) {
+    const { hospital, ...crew } = mine;
     out.assignment.lead_ambulance = out.assignment.ambulance;
-    out.assignment.ambulance = { ...mine, role: 'additional' };
+    out.assignment.ambulance = { ...crew, role: 'additional' };
+    if (hospital) out.assignment.hospital = { ...hospital, role: 'additional' };
+  }
+  // A hospital that receives only an additional crew sees that crew's patient as its incoming patient.
+  const ours = opts.hospitalId && opts.hospitalId !== r.hospital_id ? extras.find((e) => e.hospital && e.hospital.hospital_id === opts.hospitalId) : null;
+  if (ours) {
+    const { hospital, ...crew } = ours;
+    out.assignment.lead_ambulance = out.assignment.ambulance;
+    out.assignment.ambulance = { ...crew, role: 'additional' };
+    out.assignment.hospital = { ...hospital, role: 'additional' };
   }
 
-  if (audience === 'dispatcher') out.reporter_phone = r.reporter_phone;
+  if (audience === 'dispatcher') {
+    out.reporter_phone = r.reporter_phone;
+    out.open_followups = r.open_followups || 0; // dispatcher notes still to do (see the shift handover)
+  }
+  if (audience === 'admin') out.open_followups = r.open_followups || 0;
   if (VITALS_AUDIENCES.includes(audience)) out.latest_vitals = latestVitals(r);
 
   return out;
