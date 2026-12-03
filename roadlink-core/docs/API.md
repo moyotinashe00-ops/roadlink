@@ -61,20 +61,24 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 | Path | Notes |
 |---|---|
 | `POST /incidents/:id/police` | `{ police_unit_id? }`  alert a police unit by hand: omit the id for the nearest other unit. Refused with `409 POLICE_ON_JOB` once a unit has accepted or arrived, `409 ALREADY_ASSIGNED` for the unit already alerted, `409 NO_POLICE_AVAILABLE` when nobody can be found. The unit passed over is never offered the incident again by automatic escalation. Police recommendations are `{ id, name, is_available, distance_m, eta_minutes, location_stale }`, available units first |
-| `POST /incidents/:id/ambulance` | `{ ambulance_id?, force? }` — omit `ambulance_id` to take the best available ambulance: recent GPS first, then nearest (a position older than `STALE_LOCATION_MIN` is only used when nothing fresher is free). Atomic: two dispatchers cannot claim the same ambulance (loser gets `409 AMBULANCE_UNAVAILABLE`). Replacing an ambulance that is already on scene or transporting is refused with `409 AMBULANCE_ON_JOB` unless `force: true` (for example a breakdown). Returns `eta_minutes` |
+| `POST /incidents/:id/ambulance` | `{ ambulance_id?, force? }` — omit `ambulance_id` to take the best available ambulance: recent GPS first, then nearest (a position older than `STALE_LOCATION_MIN` is only used when nothing fresher is free). Atomic: two dispatchers cannot claim the same ambulance (loser gets `409 AMBULANCE_UNAVAILABLE`). Replacing an ambulance that is already on scene or transporting is refused with `409 AMBULANCE_ON_JOB` unless `force: true` (for example a breakdown). Returns `eta_minutes` and `eta_source` (`road` from OSRM when `ROUTING_URL` is set, otherwise `estimate`) |
+| `POST /incidents/:id/ambulances` | `{ ambulance_id? }` — send **one more** ambulance once the lead one is assigned (bus crash, pile-up). Omit the id for the nearest free one. `201` with the incident and `added: { ambulance_id, plate_number, eta_minutes, eta_source }`. `409 NO_LEAD_AMBULANCE` before the first ambulance, `409 TOO_MANY_AMBULANCES` past `MAX_EXTRA_AMBULANCES`, `409 AMBULANCE_UNAVAILABLE` for a busy one. The incident lists them in `assignment.extra_ambulances[]`, each with its own `state` and ETA |
+| `DELETE /incidents/:id/ambulances/:ambulanceId` | stand an extra crew down; the ambulance is free again. `409 AMBULANCE_ON_JOB` once that crew is carrying a patient |
 | `POST /incidents/:id/hospital` | `{ hospital_id? }` — omit to take the top recommendation. Returns `eta_minutes` and `warnings[]` (e.g. no free bays) |
-| `POST /incidents/:id/close` | `{ outcome?: completed\|no_transport\|false_alarm\|cancelled, note? }`. `completed` requires hospital admission first; use `no_transport` when nobody is taken to hospital (for example a fatality). Releases ambulance and police unit |
+| `POST /incidents/:id/close` | `{ outcome?: completed\|no_transport\|false_alarm\|cancelled, note? }`. `completed` requires hospital admission first; use `no_transport` when nobody is taken to hospital (for example a fatality). Releases every ambulance (lead and extra) and the police unit, and gives back a trauma bay held for a patient who never arrived |
 
 ### Ambulance crew
 | Path | Notes |
 |---|---|
-| `POST /incidents/:id/ambulance/status` | `{ status: enRoute\|onScene\|transporting\|arrived }` — forward only |
+| `POST /incidents/:id/ambulance/status` | `{ status: enRoute\|onScene\|transporting\|arrived }` — forward only. Works for the lead crew and for extra crews; an extra crew sees itself in `assignment.ambulance` (`role: "additional"`) and the lead crew in `assignment.lead_ambulance` |
 
 ### Hospital
 | Path | Notes |
 |---|---|
-| `POST /incidents/:id/hospital/acknowledge` | |
-| `POST /incidents/:id/hospital/admit` | |
+| `POST /incidents/:id/hospital/acknowledge` | `{ reserve_bay? }` — with `reserve_bay: true` one trauma bay is taken off the free count for this patient (`409 NO_FREE_BAY` if none). Body optional |
+| `POST /incidents/:id/hospital/reserve-bay` | hold a bay after acknowledging. `409 ALREADY_RESERVED`, `409 NO_FREE_BAY`. Shown to dispatch and the crew as `assignment.hospital.bay_reserved` |
+| `POST /incidents/:id/hospital/divert` | `{ reason }` (3–200 chars) — the hospital cannot take the patient. `hospital.state` becomes `diverted`, `hospital.note` holds the reason, a held bay is given back, the crew gets a push, and dispatch picks another hospital |
+| `POST /incidents/:id/hospital/admit` | refused after a diversion |
 
 ## Resources
 
@@ -99,9 +103,25 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 `POST /admin/police-units`, `PATCH /admin/police-units/:id` ·
 `GET /admin/reports/summary?from&to` — counts and average response intervals computed from the audit trail.
 
+## Analytics (`dispatcher`, `admin`)
+
+| Path | Notes |
+|---|---|
+| `GET /analytics/response-times?from&to` | per stage (`report_to_police_accepted`, `report_to_police_on_scene`, `report_to_ambulance_assigned`, `ambulance_assigned_to_on_scene`, `report_to_ambulance_on_scene`, `report_to_hospital_admission`): `n`, `avg_s`, `p50_s` (median), `p90_s`. Also `eta_accuracy { n, mean_error_min, mean_abs_error_min, within_3_min_pct }` (lead crew, ETA vs real arrival) and `severity_corrected` |
+| `GET /analytics/incidents.csv?from&to` | one line per incident with every stage time, for a spreadsheet |
+| `GET /analytics/hotspots?days=90&radius_m=250&min_count=2` | accident black spots: incidents within `radius_m` of each other grouped, with centre, `count`, per-severity counts, `last_at` and a weighted `score` (fatal 5, critical 3, serious 2, minor 1). False alarms are left out |
+
 ## USSD
 
 `POST /ussd?key=<USSD_SECRET>` — Africa's Talking callback format (form-encoded `sessionId, serviceCode, phoneNumber, text`). Replies `CON …` / `END …`. USSD has no GPS, so the reporter picks an area from a list; the incident is stored with `location_accuracy: "approximate"` and the caller's number so the dispatcher can phone back to confirm the exact spot.
+
+## SMS
+
+`POST /sms?key=<SMS_SECRET>` — Africa's Talking inbound-SMS format (form-encoded `from, to, text, date, id`). The text is read loosely, for example `ACCIDENT Mbare 3 bleeding`: any known area name, the first number as the number hurt, and words like *dead*, *unconscious*, *bleeding* or *minor* for severity (unknown wording counts as serious). Returns `{ reply, sent, incident }`; `reply` is also sent back by SMS when `AT_USERNAME` and `AT_API_KEY` are set. Like USSD reports, SMS reports are `approximate` and keep the sender's number.
+
+## Rate limits
+
+Counters are kept in PostgreSQL (`RATE_LIMIT_STORE=postgres`, the default), so they survive restarts and are shared by every server process. A limited request gets `429 RATE_LIMITED`. If the database cannot be reached the request is allowed.
 
 ## Real-time (Socket.IO)
 

@@ -6,7 +6,7 @@ The apps never talk to each other directly: they all go through one API.
 
 | Folder | What it is | Stack |
 |---|---|---|
-| [`roadlink-core`](roadlink-core) | The backend API: incidents, dispatch, real-time updates, USSD, push | Node.js, Express 5, PostgreSQL + PostGIS, Socket.IO |
+| [`roadlink-core`](roadlink-core) | The backend API: incidents, dispatch, real-time updates, USSD and SMS reports, push, analytics | Node.js, Express 5, PostgreSQL + PostGIS, Socket.IO |
 | [`roadlink_reporter`](roadlink_reporter) | Citizen app: SOS button, report, live status | Flutter |
 | [`roadlink_field_apps`](roadlink_field_apps) | Police and ambulance crew apps (shared package) | Flutter |
 | [`roadlink-dispatch`](roadlink-dispatch) | Control-room console: live map, incident list, send ambulance and hospital, phoned-in reports | React + Vite + Leaflet |
@@ -78,7 +78,7 @@ Things that behave differently in a browser:
 ## Checks
 
 ```bash
-cd roadlink-core     && npm run lint && npm test     # 103 integration tests on a real PostGIS database
+cd roadlink-core     && npm run lint && npm test     # 131 integration tests on a real PostGIS database
 cd roadlink-hospital && npm run lint && npm test && npm run build
 cd roadlink-dispatch && npm run lint && npm test && npm run build
 cd roadlink_reporter && flutter analyze && flutter test
@@ -98,6 +98,14 @@ ambulances.
 - Auto-dispatch prefers ambulances with a recent GPS position. A position older than `STALE_LOCATION_MIN` is only
   used when nothing fresher is free.
 - An ambulance that is on scene or carrying a patient cannot be reassigned by accident.
+- A big crash can get several ambulances: the dispatcher adds crews one by one, and each crew's app shows its own job.
+- Dispatch is warned when an open incident still has no ambulance `AMBULANCE_ALERT_MIN` after the report.
+- A hospital can hold a trauma bay for an incoming patient, or turn the patient away with a reason; dispatch sees both.
+- With `ROUTING_URL` set, ETAs are road driving times (OSRM); otherwise they are a straight-line estimate, labelled "est.".
+- Citizens without data can report by USSD or SMS; the Reporter app saves reports made without signal and sends them
+  when the network returns.
+- The admin summary shows median and 90th-percentile response times, ETA accuracy and a CSV export; the map can show
+  accident black spots from the last 90 days.
 
 Full API reference: [`roadlink-core/docs/API.md`](roadlink-core/docs/API.md). Read the
 "Known limitations" section of [`roadlink-core/README.md`](roadlink-core/README.md) before relying on this in production.

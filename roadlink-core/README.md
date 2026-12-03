@@ -116,12 +116,37 @@ tests/               integration suites                      docs/API.md     end
   exists because attaching a photo used to change an incident silently. Photos now go through `mutate()` like every
   other change, which also locks the row so two simultaneous uploads cannot both succeed.
 
+- **Several ambulances per incident.** The first crew is the lead (`assignments`); `POST /incidents/:id/ambulances` sends
+  more (up to `MAX_EXTRA_AMBULANCES`), each stored in `incident_extra_ambulances` with its own state and ETA.
+  An extra crew sees the job as its own (`assignment.ambulance` is itself, `role: "additional"`, with the lead crew in
+  `assignment.lead_ambulance`), can update its status and record vitals, and is freed on stand-down
+  (`DELETE /incidents/:id/ambulances/:ambulanceId`) or when the incident closes.
+- **Hospital handover.** A hospital can hold a trauma bay as it acknowledges (`{ "reserve_bay": true }`) or later
+  (`POST /incidents/:id/hospital/reserve-bay`): one bay comes off its free count at once and goes back if the patient
+  never arrives (incident closed without admission, or the patient sent elsewhere). A hospital that cannot take the
+  patient turns them away with a reason (`POST /incidents/:id/hospital/divert`); dispatch and the crew are told
+  straight away and the dispatcher picks another hospital.
+- **Road-routing ETAs (optional).** Set `ROUTING_URL` to an OSRM server and every ETA (recommendations, assignments)
+  becomes a driving time on real roads, multiplied by `ROUTING_TRAFFIC_FACTOR`. Each ETA says where it came from
+  (`eta_source: "road" | "estimate"`). If the router is slow (`ROUTING_TIMEOUT_MS`) or down, the straight-line estimate
+  is used, so dispatch never waits on it.
+- **Rate limits live in PostgreSQL** (`rate_limit_hits`, set `RATE_LIMIT_STORE=memory` to switch back). They survive
+  restarts and are shared by every server process. If the database cannot be reached, requests are let through.
+- **SMS reporting.** `POST /sms?key=SMS_SECRET` accepts Africa's Talking inbound SMS. The text is read loosely
+  ("ACCIDENT Mbare 3 bleeding"): a known area name, the first number as the number hurt, and words such as "dead" or
+  "unconscious" for severity. Replies go back by SMS when `AT_USERNAME`/`AT_API_KEY` are set.
+- **Analytics** (`/analytics`, dispatchers and administrators): response times per stage with median and 90th
+  percentile, how accurate the ambulance ETAs were, a CSV export of every incident, and accident black spots
+  (incidents clustered within `radius_m`, false alarms left out).
+
 ## Known limitations (read before relying on this)
 
-- **ETA is an estimate**: straight-line distance × 1.4 at `ETA_AVG_SPEED_KMH`. Replace `estimateMinutes()` in
-  `src/services/geo.js` with Google Directions/Mapbox for road-accurate times.
-- **USSD location is approximate** (area picked from `known_areas`); dispatch must call back to confirm. Add a fuller
-  area list, or operator cell-ID location, for production.
+- **ETA without routing is an estimate**: straight-line distance × 1.4 at `ETA_AVG_SPEED_KMH`. Set `ROUTING_URL` for road
+  times. The public OSRM demo server is for testing only; run your own OSRM with the Zimbabwe extract for real use.
+  OSRM does not know live traffic, hence `ROUTING_TRAFFIC_FACTOR`.
+- **USSD and SMS locations are approximate** (an area from `known_areas`); dispatch must call back to confirm. Add a
+  fuller area list, or operator cell-ID location, for production. The SMS gateway and its replies were tested against a
+  stand-in, not a live Africa's Talking account.
 - **FCM push is untested against real Firebase.** Without `FIREBASE_SERVICE_ACCOUNT_JSON` pushes are logged
   (dry-run), which is what the tests exercise. Verify with a real device token before relying on it.
 - **Docker files were not built here** (no Docker in the dev sandbox); the schema, API and tests were run against real
@@ -129,11 +154,10 @@ tests/               integration suites                      docs/API.md     end
 - **Rate limits depend on `TRUST_PROXY`.** Behind a reverse proxy set `TRUST_PROXY=1`, otherwise every citizen appears to come
   from the proxy's address and shares one limit. Anonymous reports are capped at `REPORT_RATE_LIMIT_PER_MIN` per address
   (default 60) because many phones can share one mobile-network address.
-- **One ambulance per incident.** Multi-vehicle crashes are not modelled yet. This is built into the data model (one
-  `assignments` row per incident); supporting several needs an `incident_ambulances` table. Until then a dispatcher can
-  swap a crew with `force: true`, but cannot add a second vehicle.
-- **Single-instance assumptions:** rate limits are in-memory (they reset on restart and are not shared between servers), photos go to local disk, and Socket.IO rooms are
-  per-process. Scaling out needs Redis (rate limit store + `@socket.io/redis-adapter`) and object storage (S3) for photos.
+- **Only the lead ambulance carries the hospital handover.** Extra crews follow the same hospital; if one takes a patient
+  to a different hospital, dispatch has to phone it. Per-patient hospital assignment would need a patients table.
+- **Single-instance assumptions:** photos go to local disk and Socket.IO rooms are per-process. Scaling out needs
+  `@socket.io/redis-adapter` and object storage (S3) for photos. (Rate limits are already shared through PostgreSQL.)
 - **Socket auth is checked at connect.** A deactivated user's *HTTP* access stops immediately, but an already-open
   socket stays until it reconnects or its token expires (a timer disconnects it at expiry).
 - **Seed coordinates are approximate** demo data; verify real hospital/station locations before any live use.
