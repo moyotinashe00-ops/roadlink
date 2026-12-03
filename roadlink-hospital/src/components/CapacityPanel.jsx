@@ -43,7 +43,7 @@ export default function CapacityPanel({ api, hospital, onError }) {
           <button className="btn btn--primary" disabled={saving} onClick={() => save(free, total)}>Still correct</button>
         </div>
       )}
-      {free === 0 && <p className="capacity__warn">No free bays — the dispatcher will rank this hospital last.</p>}
+      {free === 0 && <p className="capacity__warn">No free bays. The dispatcher will rank this hospital last.</p>}
 
       <div className="steppers">
         <div className="stepper">

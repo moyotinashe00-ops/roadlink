@@ -16,8 +16,8 @@ export default function Login({ onSubmit }) {
     <main className="login">
       <div className="login__brand">
         <span className="login__mark" aria-hidden="true" />
-        <h1>ROADLINK<span>DISPATCH</span></h1>
-        <p>Control-room console</p>
+        <h1>RoadLink<br />Dispatch</h1>
+        <p>The control-room console: every open incident, the map and the next unit to send.</p>
       </div>
       <form className="login__form" onSubmit={submit}>
         <label>Email or phone

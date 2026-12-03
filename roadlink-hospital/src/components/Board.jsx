@@ -9,7 +9,7 @@ import CapacityPanel from './CapacityPanel.jsx';
 import TimelineDrawer from './TimelineDrawer.jsx';
 import ChangePassword from './ChangePassword.jsx';
 
-const LIVE_LABEL = { online: 'Live', connecting: 'Connecting…', offline: 'Reconnecting — refreshing every 15s' };
+const LIVE_LABEL = { online: 'Live', connecting: 'Connecting…', offline: 'Reconnecting, refreshing every 15 s' };
 
 export default function Board({ api, baseUrl, session, onLogout }) {
   const [muted, setMuted] = useState(loadMuted);
@@ -42,7 +42,7 @@ export default function Board({ api, baseUrl, session, onLogout }) {
   const groups = useMemo(() => groupBoard(board.incidents), [board.incidents]);
 
   useEffect(() => {
-    document.title = groups.incoming.length ? `(${groups.incoming.length}) Incoming — RoadLink Hospital` : 'RoadLink Hospital';
+    document.title = groups.incoming.length ? `(${groups.incoming.length}) Incoming: RoadLink Hospital` : 'RoadLink Hospital';
   }, [groups.incoming.length]);
 
   // Holding or giving back a bay changes the free count, so the capacity panel is reloaded after every action.

@@ -88,11 +88,11 @@ export default function Console({ api, baseUrl, session, onLogout }) {
       <header className="top">
         <div className="top__id">
           <span className="top__mark" aria-hidden="true" />
-          <div><h1>Dispatch</h1><p>{session.user.name} &middot; {session.user.role}</p></div>
+          <div><h1>RoadLink Dispatch</h1><p><span>{session.user.name}</span> <span className="top__role">{session.user.role}</span></p></div>
         </div>
         <div className="top__stats" aria-label="Summary">
-          <span><b>{open.length}</b> open</span>
-          <span className={attention ? 'stat--alert' : ''}><b>{attention}</b> need action</span>
+          <span className="stat"><b>{open.length}</b> open</span>
+          <span className={attention ? 'stat stat--alert' : 'stat'}><b>{attention}</b> need action</span>
         </div>
         <div className="top__tools">
           <span className={`pill pill--${live === 'connecting' ? 'connecting' : live}`}><i />{live === 'online' ? 'Live' : live === 'connecting' ? 'Connecting' : 'Offline, polling'}</span>

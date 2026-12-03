@@ -16,8 +16,8 @@ export default function Login({ onSubmit }) {
     <main className="login">
       <div className="login__brand">
         <span className="login__mark" aria-hidden="true" />
-        <h1>ROADLINK<span>HOSPITAL</span></h1>
-        <p>Emergency department intake board</p>
+        <h1>RoadLink<br />Hospital</h1>
+        <p>The emergency department’s arrivals board: who is coming in, how badly hurt, and when.</p>
       </div>
       <form className="login__form" onSubmit={submit}>
         <label>Email or phone

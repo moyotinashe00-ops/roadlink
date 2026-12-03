@@ -106,14 +106,14 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
       <header className="panel__head">
         <div>
           <h2>{incident.reference_number}</h2>
-          <p className="muted">{STATUS[incident.status] || incident.status} &middot; reported {ageLabel(incident.created_at, now)} ago</p>
+          <p className="panel__status"><span>{STATUS[incident.status] || incident.status}</span> <span className="muted">reported {ageLabel(incident.created_at, now)} ago</span></p>
         </div>
         <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
       </header>
       {incident.severity_confirmed && (
         <p className="muted" data-testid="severity-provenance">
-          Confirmed by police at the scene{incident.reported_severity && incident.reported_severity !== incident.severity
-            ? <> &middot; citizens reported <b>{(SEVERITY[incident.reported_severity] || SEVERITY.minor).label.toLowerCase()}</b></> : null}
+          Confirmed by police at the scene.{incident.reported_severity && incident.reported_severity !== incident.severity
+            ? <> Citizens reported <b>{(SEVERITY[incident.reported_severity] || SEVERITY.minor).label.toLowerCase()}</b>.</> : null}
         </p>
       )}
       {open && !a.ambulance && incident.ambulance_alert_at && (

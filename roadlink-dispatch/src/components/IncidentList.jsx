@@ -21,11 +21,12 @@ function Card({ incident, selected, onSelect, now }) {
           <strong className="inc__ref">{incident.reference_number}</strong>
           <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
         </span>
-        <span className="inc__row inc__meta">
-          <span>{STATUS[incident.status] || incident.status}</span>
-          <span>{incident.victim_count} {incident.victim_count === 1 ? 'patient' : 'patients'} &middot; {ageLabel(incident.created_at, now)}</span>
-        </span>
+        <span className="inc__age" title="Time since the report">{ageLabel(incident.created_at, now)}</span>
         {incident.location_label && <span className="inc__place">{incident.location_label}</span>}
+        <span className="inc__meta">
+          <span>{STATUS[incident.status] || incident.status}</span>
+          <span>{incident.victim_count} {incident.victim_count === 1 ? 'patient' : 'patients'}</span>
+        </span>
         {open && (
           <span className="inc__chips">
             <Chip label="Police" value={a.police ? POLICE_STATE[a.police.state] || a.police.state : 'none'} missing={n.police} />

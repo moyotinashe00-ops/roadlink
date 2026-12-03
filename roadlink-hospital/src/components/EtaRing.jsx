@@ -1,9 +1,9 @@
 import { etaRemainingSeconds, formatCountdown } from '../lib/format.js';
 
-const R = 36;
-const C = 2 * Math.PI * R;
-
-/** The signature element: a ring that drains toward the ambulance's arrival time. */
+/**
+ * The signature element: the arrival time set as a sign, a big figure on an ink plate with a bar that drains toward
+ * the ambulance's arrival. Amber while it counts down, an amber fill once it is overdue, cobalt when the crew is at the door.
+ */
 export default function EtaRing({ hospital, ambulanceState, now }) {
   if (ambulanceState === 'arrived') {
     return (
@@ -14,7 +14,7 @@ export default function EtaRing({ hospital, ambulanceState, now }) {
   }
   const remaining = etaRemainingSeconds(hospital, now);
   if (remaining === null) {
-    return <div className="eta eta--none"><span className="eta__big">ETA —</span></div>;
+    return <div className="eta eta--none"><span className="eta__big">No ETA yet</span></div>;
   }
 
   const total = hospital.eta_minutes * 60;
@@ -23,18 +23,9 @@ export default function EtaRing({ hospital, ambulanceState, now }) {
 
   return (
     <div className={`eta eta--${tone}`} role="timer" aria-label={`Estimated arrival ${formatCountdown(remaining)}`}>
-      <svg viewBox="0 0 88 88" width="88" height="88" aria-hidden="true">
-        <circle className="eta__track" cx="44" cy="44" r={R} />
-        <circle
-          className="eta__arc" cx="44" cy="44" r={R}
-          strokeDasharray={C} strokeDashoffset={C * (1 - frac)}
-          transform="rotate(-90 44 44)"
-        />
-      </svg>
-      <div className="eta__center">
-        <span className="eta__time">{formatCountdown(remaining)}</span>
-        <span className="eta__cap">{remaining < 0 ? 'overdue' : 'to arrival'}</span>
-      </div>
+      <span className="eta__time">{formatCountdown(remaining)}</span>
+      <span className="eta__cap">{remaining < 0 ? 'overdue' : 'to arrival'}</span>
+      <span className="eta__bar" aria-hidden="true"><i style={{ transform: `scaleX(${frac})` }} /></span>
     </div>
   );
 }

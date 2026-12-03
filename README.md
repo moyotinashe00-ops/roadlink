@@ -112,7 +112,10 @@ Full API reference: [`roadlink-core/docs/API.md`](roadlink-core/docs/API.md). Re
 
 ## Look and feel
 
-"Hi-Vis on Ink": warm black background, hi-vis lime as the brand colour, and triage-tag colours that always mean the
-same thing (green minor, yellow serious, vermilion critical, bone fatalities). The display face is Big Shoulders
-Display; body text is IBM Plex Sans. The dashboard bundles its fonts, so it makes no external font requests.
-The Flutter apps share the palette through `AppColors` and the display font through `RoadLinkFonts`.
+Wayfind: public signage for a control room. Cool grey paper, blue-black ink, Chivo Mono throughout, square 2px ink
+borders, cobalt for what is live or selected, and amber for figures. The dispatch console reads as a departures board
+(each open incident a row on an ink band, minutes since the report in amber, a missing police unit, ambulance or
+hospital as an amber cell); the hospital board reads as arrivals (each patient's ETA a large amber figure on an ink
+plate). Triage colours appear only as small squares beside the severity word. Both web apps bundle their font and keep
+every colour and size in `src/tokens.css`. The design was produced with the Hallmark skill; its record is in `.hallmark/`.
+The Flutter apps share their palette through `AppColors` and their display font through `RoadLinkFonts`.
