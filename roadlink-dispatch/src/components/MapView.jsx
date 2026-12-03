@@ -96,8 +96,9 @@ export default function MapView({ incidents, fleet, selectedId, onSelect, pickMo
     }
     (hotspots || []).forEach((s) => {
       const colour = spotColour(s.score);
-      const c = L.circle([s.lat, s.lng], {
-        radius: Math.min(900, 150 + 60 * s.count), color: colour, weight: 2, fillColor: colour, fillOpacity: 0.18, dashArray: '4 4',
+      // Sized in screen pixels, not metres, so a black spot stays visible at city zoom and never hides under a pin.
+      const c = L.circleMarker([s.lat, s.lng], {
+        radius: Math.min(44, 18 + 5 * s.count), color: colour, weight: 2, fillColor: colour, fillOpacity: 0.2, dashArray: '4 4',
         interactive: true, bubblingMouseEvents: false,
       });
       const worst = [s.fatal && `${s.fatal} fatal`, s.critical && `${s.critical} critical`, s.serious && `${s.serious} serious`].filter(Boolean).join(', ');
