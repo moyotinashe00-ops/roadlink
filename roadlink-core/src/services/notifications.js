@@ -1,6 +1,6 @@
 const config = require('../config');
 const { query } = require('../db');
-const { publicView, staffView } = require('./views');
+const { publicView, staffView, extraAmbulances } = require('./views');
 
 let io = null;
 let fcm = null; // firebase-admin messaging instance, or false if unavailable
@@ -24,6 +24,10 @@ function fanout(row, event, name = 'incident:update') {
   io.to('role:dispatcher').to('role:admin').emit(name, { event, incident: full });
   if (row.police_unit_id) io.to(`police:${row.police_unit_id}`).emit(name, { event, incident: staffView(row, 'police') });
   if (row.ambulance_id) io.to(`ambulance:${row.ambulance_id}`).emit(name, { event, incident: staffView(row, 'ambulance') });
+  // Each extra crew gets a view in which "the ambulance" is itself.
+  for (const e of extraAmbulances(row)) {
+    io.to(`ambulance:${e.ambulance_id}`).emit(name, { event, incident: staffView(row, 'ambulance', { ambulanceId: e.ambulance_id }) });
+  }
   if (row.hospital_id) io.to(`hospital:${row.hospital_id}`).emit(name, { event, incident: staffView(row, 'hospital') });
   io.to(`incident:${row.id}`).emit(name, { event, incident: publicView(row) });
 }

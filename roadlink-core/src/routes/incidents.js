@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
-const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 
 const config = require('../config');
@@ -13,6 +12,7 @@ const { insideZimbabwe } = require('../services/geo');
 const { publicView, staffView } = require('../services/views');
 const { authenticate, optionalAuth, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
+const { limiter } = require('../middleware/rateLimit');
 const { AppError, badRequest, forbidden } = require('../middleware/errors');
 
 const router = express.Router();
@@ -42,7 +42,7 @@ const listSchema = z.object({
 });
 
 // Anonymous reporting must stay open (SRS CIT-01) so it is rate limited per IP instead of authenticated.
-const reportLimiter = rateLimit({
+const reportLimiter = limiter('report', {
   windowMs: 60 * 1000, limit: config.reportRateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false,
   skip: (req) => config.env === 'test' || !!req.user,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many reports from this connection. Please call the dispatch centre.' } },
@@ -119,7 +119,7 @@ function looksLikeImage(filePath) {
   return jpeg || png || webp;
 }
 
-const photoLimiter = rateLimit({
+const photoLimiter = limiter('photo', {
   windowMs: 60 * 1000, limit: 6, standardHeaders: 'draft-7', legacyHeaders: false, skip: () => config.env === 'test',
   message: { error: { code: 'RATE_LIMITED', message: 'Too many uploads. Try again shortly.' } },
 });
@@ -158,7 +158,9 @@ router.get('/:id/photo', id, authenticate, async (req, res) => {
 // Police (POL-*)
 // ---------------------------------------------------------------------------
 const police = requireRole('police');
-const rowOut = (req, res, result) => res.json(staffView(result.row, req.user.role));
+// An extra ambulance crew sees itself as "the" ambulance (see staffView).
+const viewOf = (req, row) => staffView(row, req.user.role, { ambulanceId: req.user.ambulance_id });
+const rowOut = (req, res, result) => res.json(viewOf(req, result.row));
 
 router.post('/:id/police/accept', id, authenticate, police, async (req, res) => rowOut(req, res, await svc.policeAccept(req.params.id, req.user)));
 
@@ -197,14 +199,26 @@ router.post('/:id/ambulance', id, authenticate, dispatcher,
   validate(z.object({ ambulance_id: z.uuid().optional(), force: z.boolean().optional() })),
   async (req, res) => {
     const r = await svc.assignAmbulance(req.params.id, req.user, req.valid.body.ambulance_id, { force: req.valid.body.force });
-    res.json({ ...staffView(r.row, req.user.role), eta_minutes: r.eta_minutes });
+    res.json({ ...viewOf(req, r.row), eta_minutes: r.eta_minutes, eta_source: r.eta_source });
   });
+
+// More ambulances for one incident (bus crash, pile-up). Only once the first (lead) ambulance is assigned.
+router.post('/:id/ambulances', id, authenticate, dispatcher,
+  validate(z.object({ ambulance_id: z.uuid().optional() })),
+  async (req, res) => {
+    const r = await svc.assignExtraAmbulance(req.params.id, req.user, req.valid.body.ambulance_id);
+    res.status(201).json({ ...viewOf(req, r.row), added: { ambulance_id: r.ambulance_id, plate_number: r.plate_number, eta_minutes: r.eta_minutes, eta_source: r.eta_source } });
+  });
+
+router.delete('/:id/ambulances/:ambulanceId', authenticate, dispatcher,
+  validate(z.object({ id: z.uuid(), ambulanceId: z.uuid() }), 'params'),
+  async (req, res) => rowOut(req, res, await svc.releaseExtraAmbulance(req.params.id, req.user, req.params.ambulanceId)));
 
 router.post('/:id/hospital', id, authenticate, dispatcher,
   validate(z.object({ hospital_id: z.uuid().optional() })),
   async (req, res) => {
     const r = await svc.assignHospital(req.params.id, req.user, req.valid.body.hospital_id);
-    res.json({ ...staffView(r.row, req.user.role), eta_minutes: r.eta_minutes, warnings: r.warnings });
+    res.json({ ...viewOf(req, r.row), eta_minutes: r.eta_minutes, eta_source: r.eta_source, warnings: r.warnings });
   });
 
 router.post('/:id/close', id, authenticate, dispatcher,
@@ -240,7 +254,15 @@ router.get('/:id/vitals', id, authenticate, requireRole('dispatcher', 'admin', '
 // Hospital (HOS-*)
 // ---------------------------------------------------------------------------
 const hospital = requireRole('hospital');
-router.post('/:id/hospital/acknowledge', id, authenticate, hospital, async (req, res) => rowOut(req, res, await svc.hospitalAcknowledge(req.params.id, req.user)));
+router.post('/:id/hospital/acknowledge', id, authenticate, hospital,
+  validate(z.object({ reserve_bay: z.boolean().optional() }).default({})),
+  async (req, res) => rowOut(req, res, await svc.hospitalAcknowledge(req.params.id, req.user, { reserveBay: !!req.valid.body.reserve_bay })));
+// Hold a trauma bay for the incoming patient; the crew and dispatch see "bay ready".
+router.post('/:id/hospital/reserve-bay', id, authenticate, hospital, async (req, res) => rowOut(req, res, await svc.hospitalReserveBay(req.params.id, req.user)));
+// The hospital cannot take the patient; dispatch is told to choose another.
+router.post('/:id/hospital/divert', id, authenticate, hospital,
+  validate(z.object({ reason: z.string().trim().min(3).max(200) })),
+  async (req, res) => rowOut(req, res, await svc.hospitalDivert(req.params.id, req.user, req.valid.body.reason)));
 router.post('/:id/hospital/admit', id, authenticate, hospital, async (req, res) => rowOut(req, res, await svc.hospitalAdmit(req.params.id, req.user)));
 
 module.exports = router;

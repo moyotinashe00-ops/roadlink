@@ -2,9 +2,9 @@ const config = require('../config');
 const { pool, query, withTransaction } = require('../db');
 const { forbidden, notFound, conflict } = require('../middleware/errors');
 const { AMBULANCE_ORDER_SQL, nearestPoliceUnit, recommendHospitals } = require('./dispatchService');
-const { estimateMinutes } = require('./geo');
+const { routeMinutes } = require('./geo');
 const notify = require('./notifications');
-const { publicView, staffView, VITALS_AUDIENCES } = require('./views');
+const { publicView, staffView, extraAmbulances, VITALS_AUDIENCES } = require('./views');
 
 // Order matters: the headline status only ever moves FORWARD. Police, ambulance and hospital
 // progress in parallel, so e.g. "ambulanceAssigned" can arrive before "policeOnScene"; the
@@ -20,6 +20,8 @@ const AMBULANCE_STATES = ['assigned', 'enRoute', 'onScene', 'transporting', 'arr
 const AMBULANCE_COMMITTED_STATES = ['onScene', 'transporting', 'arrived'];
 // Held while a new incident is created so simultaneous reports of one crash are merged, not duplicated.
 const CREATE_INCIDENT_LOCK = 727001;
+// The lead crew plus this many more. A bus crash may need several; beyond this a major-incident plan applies.
+const MAX_EXTRA_AMBULANCES = Math.max(0, Math.round(config.maxExtraAmbulances));
 const rank = (list, v) => list.indexOf(v);
 
 const INCIDENT_SELECT = `
@@ -30,12 +32,18 @@ const INCIDENT_SELECT = `
          i.status, i.source, i.reporter_phone, i.report_count, i.created_at, i.updated_at, i.closed_at,
          a.police_unit_id, a.police_state, a.ambulance_id, a.ambulance_state, a.ambulance_eta_minutes,
          a.hospital_id, a.hospital_state, a.hospital_eta_minutes,
-         a.hospital_assigned_at, a.ambulance_assigned_at,
+         a.hospital_assigned_at, a.ambulance_assigned_at, a.ambulance_eta_source, a.hospital_eta_source,
+         a.bay_reserved, a.hospital_note,
          pu.name AS police_unit_name, amb.plate_number AS ambulance_plate, h.name AS hospital_name,
          h.contact_number AS hospital_phone,
          ST_Y(h.location::geometry) AS hospital_lat, ST_X(h.location::geometry) AS hospital_lng,
          cr.reference_number AS case_reference,
          i.reported_severity, i.severity_confirmed, i.ambulance_alert_at,
+         (SELECT COALESCE(json_agg(json_build_object('ambulance_id', x.ambulance_id, 'plate_number', xa.plate_number,
+                  'state', x.state, 'eta_minutes', x.eta_minutes, 'eta_source', x.eta_source, 'assigned_at', x.assigned_at)
+                  ORDER BY x.id), '[]'::json)
+            FROM incident_extra_ambulances x JOIN ambulances xa ON xa.id = x.ambulance_id
+           WHERE x.incident_id = i.id AND x.released_at IS NULL) AS extra_ambulances,
          (SELECT substr(su.event, 17) FROM status_updates su
            WHERE su.incident_id = i.id AND su.event LIKE 'incident\\_closed\\_%' ORDER BY su.id DESC LIMIT 1) AS close_outcome,
          -- The stages an incident has really passed through, in the order they happened. Built from the timeline's
@@ -220,7 +228,8 @@ function canSee(user, row) {
   switch (user.role) {
     case 'dispatcher': case 'admin': return true;
     case 'police': return row.police_unit_id === user.police_unit_id;
-    case 'ambulance': return row.ambulance_id === user.ambulance_id;
+    case 'ambulance': return row.ambulance_id === user.ambulance_id
+      || extraAmbulances(row).some((e) => e.ambulance_id === user.ambulance_id);
     case 'hospital': return row.hospital_id === user.hospital_id;
     default: return false;
   }
@@ -231,8 +240,11 @@ async function getIncidentForUser(id, user) {
   if (!row) throw notFound('Incident not found');
   if (!user) return publicView(row); // a citizen holding the (unguessable) id sees only the public view
   if (!canSee(user, row)) throw forbidden('This incident is not assigned to you');
-  return staffView(row, user.role);
+  return viewFor(row, user);
 }
+
+/** The staff view for one signed-in user. An extra ambulance crew sees its own state and ETA as "the" ambulance. */
+const viewFor = (row, user) => staffView(row, user.role, { ambulanceId: user.ambulance_id });
 
 async function listIncidents(user, { status = 'open', limit = 50, offset = 0 }) {
   const where = [];
@@ -240,14 +252,20 @@ async function listIncidents(user, { status = 'open', limit = 50, offset = 0 }) 
   if (status === 'open') where.push("i.status <> 'closed'");
   else if (status !== 'all') { params.push(status); where.push(`i.status = $${params.length}`); }
 
-  const scope = { police: ['a.police_unit_id', user.police_unit_id], ambulance: ['a.ambulance_id', user.ambulance_id], hospital: ['a.hospital_id', user.hospital_id] }[user.role];
+  const scope = { police: ['a.police_unit_id', user.police_unit_id], hospital: ['a.hospital_id', user.hospital_id] }[user.role];
   if (scope) { params.push(scope[1]); where.push(`${scope[0]} = $${params.length}`); }
+  if (user.role === 'ambulance') {
+    params.push(user.ambulance_id);
+    const n = params.length;
+    where.push(`(a.ambulance_id = $${n} OR EXISTS (SELECT 1 FROM incident_extra_ambulances x
+                 WHERE x.incident_id = i.id AND x.ambulance_id = $${n} AND x.released_at IS NULL))`);
+  }
 
   params.push(limit, offset);
   const { rows } = await query(
     `${INCIDENT_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
      ORDER BY i.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
-  return rows.map((r) => staffView(r, user.role));
+  return rows.map((r) => viewFor(r, user));
 }
 
 async function getTimeline(id, user) {
@@ -432,17 +450,15 @@ const assignAmbulance = (id, user, ambulanceId, { force = false } = {}) => mutat
     if (!claimed) throw conflict('No ambulance is currently available', 'NO_AMBULANCE_AVAILABLE');
   }
 
-  const dist = (await db.query(
-    'SELECT ST_Distance(a.location, i.location) AS m FROM ambulances a, incidents i WHERE a.id = $1 AND i.id = $2',
-    [claimed.id, id])).rows[0];
-  const eta = estimateMinutes(dist ? dist.m : null);
+  const { minutes: eta, source: etaSource } = await etaAmbulanceToScene(db, claimed.id, id);
 
   if (as && as.ambulance_id) await db.query('UPDATE ambulances SET is_available = TRUE WHERE id = $1', [as.ambulance_id]);
   await db.query(
-    `INSERT INTO assignments (incident_id, ambulance_id, ambulance_state, ambulance_eta_minutes, ambulance_assigned_at)
-     VALUES ($1, $2, 'assigned', $3, now())
+    `INSERT INTO assignments (incident_id, ambulance_id, ambulance_state, ambulance_eta_minutes, ambulance_eta_source, ambulance_assigned_at)
+     VALUES ($1, $2, 'assigned', $3, $4, now())
      ON CONFLICT (incident_id) DO UPDATE SET ambulance_id = EXCLUDED.ambulance_id, ambulance_state = 'assigned',
-       ambulance_eta_minutes = EXCLUDED.ambulance_eta_minutes, ambulance_assigned_at = now()`, [id, claimed.id, eta]);
+       ambulance_eta_minutes = EXCLUDED.ambulance_eta_minutes, ambulance_eta_source = EXCLUDED.ambulance_eta_source,
+       ambulance_assigned_at = now()`, [id, claimed.id, eta, etaSource]);
   await db.query('UPDATE incidents SET ambulance_alert_at = NULL WHERE id = $1', [id]);
   await setStatus(db, id, 'ambulanceAssigned', {
     actor: actorOf(user), event: as && as.ambulance_id ? 'ambulance_reassigned' : 'ambulance_assigned',
@@ -450,7 +466,7 @@ const assignAmbulance = (id, user, ambulanceId, { force = false } = {}) => mutat
   });
   return {
     event: 'ambulance_assigned',
-    extra: { eta_minutes: eta },
+    extra: { eta_minutes: eta, eta_source: etaSource },
     after: async (row) => {
       if (as && as.ambulance_id) notify.tellResource('ambulance', as.ambulance_id, 'incident:unassigned', { incident_id: id });
       await notify.pushToResource('ambulance', claimed.id, { title: 'New emergency job', body: pushText(row), data: { type: 'job_assigned', incident_id: id } });
@@ -469,25 +485,33 @@ const assignHospital = (id, user, hospitalId) => mutate(id, async (db) => {
     chosen = best.id;
   }
   const h = (await db.query(
-    `SELECT h.id, h.name, h.trauma_bays_free, ST_Distance(h.location, i.location) AS m
+    `SELECT h.id, h.name, h.trauma_bays_free, ST_Distance(h.location, i.location) AS m,
+            ST_Y(h.location::geometry) AS hlat, ST_X(h.location::geometry) AS hlng,
+            ST_Y(i.location::geometry) AS ilat, ST_X(i.location::geometry) AS ilng
      FROM hospitals h, incidents i WHERE h.id = $1 AND h.is_active AND i.id = $2`, [chosen, id])).rows[0];
   if (!h) throw notFound('Hospital not found or inactive');
 
   // Time to reach the scene (if an ambulance is already on its way) plus scene -> hospital.
-  const eta = (as && as.ambulance_eta_minutes ? as.ambulance_eta_minutes : 0) + estimateMinutes(h.m);
+  const leg = await routeMinutes({ lat: h.ilat, lng: h.ilng }, { lat: h.hlat, lng: h.hlng }, h.m);
+  const eta = (as && as.ambulance_eta_minutes ? as.ambulance_eta_minutes : 0) + leg.minutes;
   const changed = as && as.hospital_id && as.hospital_id !== h.id;
+  // A bay the previous hospital held for this patient goes back on its free count.
+  if (changed && as.bay_reserved && as.hospital_state !== 'admitted') await releaseBay(db, as.hospital_id);
 
   await db.query(
-    `INSERT INTO assignments (incident_id, hospital_id, hospital_state, hospital_eta_minutes, hospital_assigned_at)
-     VALUES ($1, $2, 'notified', $3, now())
+    `INSERT INTO assignments (incident_id, hospital_id, hospital_state, hospital_eta_minutes, hospital_eta_source, hospital_assigned_at)
+     VALUES ($1, $2, 'notified', $3, $4, now())
      ON CONFLICT (incident_id) DO UPDATE SET hospital_id = EXCLUDED.hospital_id, hospital_state = 'notified',
-       hospital_eta_minutes = EXCLUDED.hospital_eta_minutes, hospital_assigned_at = now()`, [id, h.id, eta]);
+       hospital_eta_minutes = EXCLUDED.hospital_eta_minutes, hospital_eta_source = EXCLUDED.hospital_eta_source,
+       hospital_assigned_at = now(),
+       bay_reserved = CASE WHEN assignments.hospital_id = EXCLUDED.hospital_id THEN assignments.bay_reserved ELSE FALSE END,
+       hospital_note = NULL`, [id, h.id, eta, leg.source]);
   await setStatus(db, id, 'hospitalNotified', {
     actor: actorOf(user), event: changed ? 'hospital_reassigned' : 'hospital_notified', note: h.name,
   });
   return {
     event: 'hospital_notified',
-    extra: { eta_minutes: eta, warnings: h.trauma_bays_free === 0 ? ['This hospital reports no free trauma bays'] : [] },
+    extra: { eta_minutes: eta, eta_source: leg.source, warnings: h.trauma_bays_free === 0 ? ['This hospital reports no free trauma bays'] : [] },
     after: async (row) => {
       if (changed) notify.tellResource('hospital', as.hospital_id, 'incident:unassigned', { incident_id: id });
       await notify.pushToResource('hospital', h.id, {
@@ -506,7 +530,17 @@ const AMBULANCE_EVENTS = {
 
 const ambulanceStatus = (id, user, state) => mutate(id, async (db) => {
   const as = await getAssignment(db, id);
-  if (!as || as.ambulance_id !== user.ambulance_id) throw forbidden('This incident is not assigned to your ambulance');
+  if (!as || as.ambulance_id !== user.ambulance_id) {
+    // Not the lead crew: it may be one of the extra crews, which move through the same states on their own.
+    const extra = await getExtraAmbulance(db, id, user.ambulance_id);
+    if (!extra) throw forbidden('This incident is not assigned to your ambulance');
+    if (rank(AMBULANCE_STATES, state) <= rank(AMBULANCE_STATES, extra.state)) throw conflict(`Status is already ${extra.state}`, 'BAD_STATE');
+    await db.query('UPDATE incident_extra_ambulances SET state = $2 WHERE id = $1', [extra.id, state]);
+    const [status, event] = AMBULANCE_EVENTS[state];
+    // The citizen's headline still moves forward: whichever crew reaches the scene first is "the ambulance on scene".
+    await setStatus(db, id, status, { actor: actorOf(user), event, note: `${extra.plate_number} (additional ambulance)` });
+    return { event };
+  }
   if (rank(AMBULANCE_STATES, state) <= rank(AMBULANCE_STATES, as.ambulance_state)) {
     throw conflict(`Status is already ${as.ambulance_state}`, 'BAD_STATE');
   }
@@ -520,7 +554,8 @@ const ambulanceStatus = (id, user, state) => mutate(id, async (db) => {
 // with the incident to the dispatcher and the receiving hospital.
 const recordVitals = (id, user, v) => mutate(id, async (db) => {
   const as = await getAssignment(db, id);
-  if (!as || as.ambulance_id !== user.ambulance_id) throw forbidden('This incident is not assigned to your ambulance');
+  const lead = as && as.ambulance_id === user.ambulance_id;
+  if (!lead && !(await getExtraAmbulance(db, id, user.ambulance_id))) throw forbidden('This incident is not assigned to your ambulance');
   await db.query(
     `INSERT INTO patient_vitals (incident_id, ambulance_id, recorded_by, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, consciousness)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -545,18 +580,76 @@ async function getVitals(id, user) {
   return rows.map((r) => ({ ...r, recorded_at: new Date(r.recorded_at).toISOString() }));
 }
 
-const hospitalAcknowledge = (id, user) => mutate(id, async (db) => {
-  const as = await getAssignment(db, id);
+function requireHospitalAssignment(as, user) {
   if (!as || as.hospital_id !== user.hospital_id) throw forbidden('This incident is not assigned to your hospital');
+  if (as.hospital_state === 'diverted') throw conflict('Your hospital turned this patient away', 'BAD_STATE');
+}
+
+/** Take one bay off the hospital's free count for this patient. Throws NO_FREE_BAY when none is free. */
+async function takeBay(db, incidentId, hospitalId) {
+  const took = await db.query(
+    `UPDATE hospitals SET trauma_bays_free = trauma_bays_free - 1, capacity_updated_at = now()
+     WHERE id = $1 AND trauma_bays_free > 0 RETURNING trauma_bays_free`, [hospitalId]);
+  if (!took.rows[0]) throw conflict('No trauma bay is free. Update your capacity, or turn the patient away so dispatch picks another hospital.', 'NO_FREE_BAY');
+  await db.query('UPDATE assignments SET bay_reserved = TRUE WHERE incident_id = $1', [incidentId]);
+}
+
+/** Give a held bay back (never above the hospital's total). */
+async function releaseBay(db, hospitalId) {
+  await db.query(
+    `UPDATE hospitals SET trauma_bays_free = LEAST(trauma_bays_total, trauma_bays_free + 1), capacity_updated_at = now()
+     WHERE id = $1`, [hospitalId]);
+}
+
+const hospitalAcknowledge = (id, user, { reserveBay = false } = {}) => mutate(id, async (db) => {
+  const as = await getAssignment(db, id);
+  requireHospitalAssignment(as, user);
   if (as.hospital_state !== 'notified') throw conflict(`Already ${as.hospital_state}`, 'BAD_STATE');
+  if (reserveBay && !as.bay_reserved) await takeBay(db, id, as.hospital_id);
   await db.query("UPDATE assignments SET hospital_state = 'acknowledged' WHERE incident_id = $1", [id]);
-  await setStatus(db, id, null, { actor: actorOf(user), event: 'hospital_acknowledged' });
+  await setStatus(db, id, null, { actor: actorOf(user), event: 'hospital_acknowledged', note: reserveBay ? 'Trauma bay reserved' : null });
   return { event: 'hospital_acknowledged' };
+});
+
+/** Hold a trauma bay for an incoming patient, after acknowledging. The crew and dispatch see "bay ready". */
+const hospitalReserveBay = (id, user) => mutate(id, async (db) => {
+  const as = await getAssignment(db, id);
+  requireHospitalAssignment(as, user);
+  if (as.hospital_state === 'admitted') throw conflict('Already admitted', 'BAD_STATE');
+  if (as.bay_reserved) throw conflict('A bay is already reserved for this patient', 'ALREADY_RESERVED');
+  await takeBay(db, id, as.hospital_id);
+  await setStatus(db, id, null, { actor: actorOf(user), event: 'hospital_bay_reserved' });
+  return { event: 'hospital_bay_reserved' };
+});
+
+/**
+ * The hospital cannot take this patient (no bay, no surgeon, theatre down). Any bay it held is given back and dispatch
+ * is told at once so it can send the crew elsewhere. The hospital stays on the record until dispatch picks another.
+ */
+const hospitalDivert = (id, user, reason) => mutate(id, async (db) => {
+  const as = await getAssignment(db, id);
+  requireHospitalAssignment(as, user);
+  if (as.hospital_state === 'admitted') throw conflict('Already admitted', 'BAD_STATE');
+  if (as.bay_reserved) await releaseBay(db, as.hospital_id);
+  await db.query("UPDATE assignments SET hospital_state = 'diverted', bay_reserved = FALSE, hospital_note = $2 WHERE incident_id = $1", [id, reason]);
+  await setStatus(db, id, null, { actor: actorOf(user), event: 'hospital_diverted', note: reason });
+  return {
+    event: 'hospital_diverted',
+    after: async (row) => {
+      // The crew carrying the patient must hear this even if the app is closed.
+      if (as.ambulance_id) {
+        await notify.pushToResource('ambulance', as.ambulance_id, {
+          title: 'Hospital cannot take the patient', body: `${row.hospital_name}: ${reason}. Dispatch is choosing another.`,
+          data: { type: 'hospital_diverted', incident_id: id },
+        });
+      }
+    },
+  };
 });
 
 const hospitalAdmit = (id, user) => mutate(id, async (db) => {
   const as = await getAssignment(db, id);
-  if (!as || as.hospital_id !== user.hospital_id) throw forbidden('This incident is not assigned to your hospital');
+  requireHospitalAssignment(as, user);
   if (as.hospital_state === 'admitted') throw conflict('Already admitted', 'BAD_STATE');
   await db.query("UPDATE assignments SET hospital_state = 'admitted' WHERE incident_id = $1", [id]);
   await setStatus(db, id, 'admitted', { actor: actorOf(user), event: 'patient_admitted' });
@@ -570,6 +663,14 @@ const closeIncident = (id, user, { outcome = 'completed', note }) => mutate(id, 
   }
   const as = await getAssignment(db, id);
   if (as && as.ambulance_id) await db.query('UPDATE ambulances SET is_available = TRUE WHERE id = $1', [as.ambulance_id]);
+  const extras = (await db.query(
+    'UPDATE incident_extra_ambulances SET released_at = now() WHERE incident_id = $1 AND released_at IS NULL RETURNING ambulance_id', [id])).rows;
+  if (extras.length) await db.query('UPDATE ambulances SET is_available = TRUE WHERE id = ANY($1::uuid[])', [extras.map((e) => e.ambulance_id)]);
+  // A bay held for a patient who never arrived goes back on the hospital's free count.
+  if (as && as.bay_reserved && as.hospital_state !== 'admitted') {
+    await releaseBay(db, as.hospital_id);
+    await db.query('UPDATE assignments SET bay_reserved = FALSE WHERE incident_id = $1', [id]);
+  }
   if (as && as.police_unit_id && ['accepted', 'onScene'].includes(as.police_state)) {
     await db.query("UPDATE assignments SET police_state = 'cleared' WHERE incident_id = $1", [id]);
     await db.query('UPDATE police_units SET is_available = TRUE WHERE id = $1', [as.police_unit_id]);
@@ -579,9 +680,94 @@ const closeIncident = (id, user, { outcome = 'completed', note }) => mutate(id, 
   return {
     event: 'incident_closed',
     after: async (row) => {
-      if (outcome !== 'completed' && as && as.ambulance_id) {
-        await notify.pushToResource('ambulance', as.ambulance_id, { title: 'Job cancelled', body: `${row.reference_number} was closed (${outcome})`, data: { type: 'job_cancelled', incident_id: id } });
+      const crews = [...(as && as.ambulance_id ? [as.ambulance_id] : []), ...extras.map((e) => e.ambulance_id)];
+      for (const ambulanceId of crews) {
+        // Extra crews are no longer on the record, so the normal fan-out does not reach them.
+        if (ambulanceId !== (as && as.ambulance_id)) notify.tellResource('ambulance', ambulanceId, 'incident:unassigned', { incident_id: id });
+        if (outcome !== 'completed') {
+          await notify.pushToResource('ambulance', ambulanceId, { title: 'Job cancelled', body: `${row.reference_number} was closed (${outcome})`, data: { type: 'job_cancelled', incident_id: id } });
+        }
       }
+    },
+  };
+});
+
+// ---------------------------------------------------------------------------
+// More than one ambulance (a bus crash, a multi-car pile-up)
+// ---------------------------------------------------------------------------
+async function getExtraAmbulance(db, incidentId, ambulanceId) {
+  if (!ambulanceId) return null;
+  const { rows } = await db.query(
+    `SELECT x.*, a.plate_number FROM incident_extra_ambulances x JOIN ambulances a ON a.id = x.ambulance_id
+     WHERE x.incident_id = $1 AND x.ambulance_id = $2 AND x.released_at IS NULL FOR UPDATE OF x`, [incidentId, ambulanceId]);
+  return rows[0] || null;
+}
+
+/** Driving time from an ambulance's last position to the scene. */
+async function etaAmbulanceToScene(db, ambulanceId, incidentId) {
+  const r = (await db.query(
+    `SELECT ST_Distance(a.location, i.location) AS m,
+            ST_Y(a.location::geometry) AS alat, ST_X(a.location::geometry) AS alng,
+            ST_Y(i.location::geometry) AS ilat, ST_X(i.location::geometry) AS ilng
+     FROM ambulances a, incidents i WHERE a.id = $1 AND i.id = $2`, [ambulanceId, incidentId])).rows[0];
+  if (!r || r.m == null) return { minutes: null, source: 'estimate' };
+  return routeMinutes({ lat: r.alat, lng: r.alng }, { lat: r.ilat, lng: r.ilng }, r.m);
+}
+
+/**
+ * Send one more ambulance to an incident that already has its lead crew. Picks the nearest free one unless the
+ * dispatcher names it. The extra crew sees the job in its app and moves through the same states independently.
+ */
+const assignExtraAmbulance = (id, user, ambulanceId) => mutate(id, async (db) => {
+  const inc = (await db.query('SELECT status FROM incidents WHERE id = $1', [id])).rows[0];
+  if (inc.status === 'admitted') throw conflict('Patient already admitted', 'BAD_STATE');
+  const as = await getAssignment(db, id);
+  if (!as || !as.ambulance_id) throw conflict('Assign the first ambulance before adding more', 'NO_LEAD_AMBULANCE');
+  const { rows: [{ n }] } = await db.query(
+    'SELECT count(*)::int AS n FROM incident_extra_ambulances WHERE incident_id = $1 AND released_at IS NULL', [id]);
+  if (n >= MAX_EXTRA_AMBULANCES) throw conflict(`At most ${MAX_EXTRA_AMBULANCES + 1} ambulances can be sent to one incident`, 'TOO_MANY_AMBULANCES');
+
+  let claimed;
+  if (ambulanceId) {
+    claimed = (await db.query(
+      'UPDATE ambulances SET is_available = FALSE WHERE id = $1 AND is_available AND is_active RETURNING id, plate_number', [ambulanceId])).rows[0];
+    if (!claimed) throw conflict('That ambulance is not available', 'AMBULANCE_UNAVAILABLE');
+  } else {
+    claimed = (await db.query(
+      `UPDATE ambulances SET is_available = FALSE WHERE id = (
+         SELECT a.id FROM ambulances a, incidents i
+         WHERE i.id = $1 AND a.is_active AND a.is_available AND a.location IS NOT NULL
+         ORDER BY ${AMBULANCE_ORDER_SQL} LIMIT 1 FOR UPDATE OF a SKIP LOCKED)
+       RETURNING id, plate_number`, [id])).rows[0];
+    if (!claimed) throw conflict('No ambulance is currently available', 'NO_AMBULANCE_AVAILABLE');
+  }
+  const { minutes: eta, source } = await etaAmbulanceToScene(db, claimed.id, id);
+  await db.query(
+    `INSERT INTO incident_extra_ambulances (incident_id, ambulance_id, eta_minutes, eta_source) VALUES ($1, $2, $3, $4)`,
+    [id, claimed.id, eta, source]);
+  await setStatus(db, id, null, { actor: actorOf(user), event: 'extra_ambulance_assigned', note: `${claimed.plate_number} (ambulance ${n + 2})` });
+  return {
+    event: 'extra_ambulance_assigned',
+    extra: { ambulance_id: claimed.id, plate_number: claimed.plate_number, eta_minutes: eta, eta_source: source },
+    after: async (row) => {
+      await notify.pushToResource('ambulance', claimed.id, { title: 'New emergency job (additional ambulance)', body: pushText(row), data: { type: 'job_assigned', incident_id: id } });
+    },
+  };
+});
+
+/** Stand an extra crew down (not needed after all, or needed elsewhere). The ambulance becomes free again. */
+const releaseExtraAmbulance = (id, user, ambulanceId) => mutate(id, async (db) => {
+  const extra = await getExtraAmbulance(db, id, ambulanceId);
+  if (!extra) throw notFound('That ambulance is not an additional ambulance on this incident');
+  if (['transporting', 'arrived'].includes(extra.state)) throw conflict('That crew is carrying a patient', 'AMBULANCE_ON_JOB');
+  await db.query('UPDATE incident_extra_ambulances SET released_at = now() WHERE id = $1', [extra.id]);
+  await db.query('UPDATE ambulances SET is_available = TRUE WHERE id = $1', [ambulanceId]);
+  await setStatus(db, id, null, { actor: actorOf(user), event: 'extra_ambulance_released', note: extra.plate_number });
+  return {
+    event: 'extra_ambulance_released',
+    after: async (row) => {
+      notify.tellResource('ambulance', ambulanceId, 'incident:unassigned', { incident_id: id });
+      await notify.pushToResource('ambulance', ambulanceId, { title: 'Stand down', body: `You are no longer needed at ${row.reference_number}`, data: { type: 'job_cancelled', incident_id: id } });
     },
   };
 });
@@ -710,7 +896,8 @@ module.exports = {
   STATUS_ORDER, SEVERITY_ORDER, INCIDENT_SELECT,
   createIncident, getIncidentForUser, listIncidents, getTimeline, getRecommendations, getIncidentRow,
   policeAccept, policeDecline, assignPolice, policeOnScene, sceneUpdate, policeClear, recordCaseReference,
-  assignAmbulance, assignHospital, ambulanceStatus, recordVitals, getVitals, hospitalAcknowledge, hospitalAdmit, closeIncident,
+  assignAmbulance, assignExtraAmbulance, releaseExtraAmbulance, assignHospital, ambulanceStatus, recordVitals, getVitals,
+  hospitalAcknowledge, hospitalReserveBay, hospitalDivert, hospitalAdmit, closeIncident,
   escalateUnresponsivePolice, alertUnassignedAmbulances,
   attachPhoto, getPhotoPath,
 };

@@ -188,3 +188,48 @@ CREATE TABLE IF NOT EXISTS known_areas (
   location  GEOGRAPHY(Point, 4326) NOT NULL,
   sort_order INT NOT NULL DEFAULT 0
 );
+
+-- ---------------------------------------------------------------------------
+-- Upgrades (December 2026)
+-- ---------------------------------------------------------------------------
+
+-- More than one ambulance per incident. The ambulance in `assignments` stays the lead crew (it carries the hospital
+-- handover); every extra crew the dispatcher sends gets a row here and moves through the same states on its own.
+-- `released_at` is set when the dispatcher stands a crew down or the incident closes; a released row is history only.
+CREATE TABLE IF NOT EXISTS incident_extra_ambulances (
+  id            BIGSERIAL PRIMARY KEY,
+  incident_id   UUID NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  ambulance_id  UUID NOT NULL REFERENCES ambulances(id),
+  state         TEXT NOT NULL DEFAULT 'assigned' CHECK (state IN ('assigned', 'enRoute', 'onScene', 'transporting', 'arrived')),
+  eta_minutes   INT,
+  eta_source    TEXT NOT NULL DEFAULT 'estimate' CHECK (eta_source IN ('road', 'estimate')),
+  assigned_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  released_at   TIMESTAMPTZ
+);
+-- An ambulance can be on at most one active extra assignment, and only once per incident.
+CREATE UNIQUE INDEX IF NOT EXISTS extra_amb_active_uix ON incident_extra_ambulances (ambulance_id) WHERE released_at IS NULL;
+CREATE INDEX IF NOT EXISTS extra_amb_incident_idx ON incident_extra_ambulances (incident_id) WHERE released_at IS NULL;
+
+-- Where each stored ETA came from: a road-routing service ('road') or the built-in straight-line estimate.
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS ambulance_eta_source TEXT NOT NULL DEFAULT 'estimate';
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hospital_eta_source TEXT NOT NULL DEFAULT 'estimate';
+
+-- Hospital handover. A hospital can hold a trauma bay for an incoming patient (taken off its free count at once and
+-- given back if the patient never arrives), or turn the patient away when it cannot take them ('diverted'), which
+-- tells dispatch to pick another hospital.
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS bay_reserved BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hospital_note TEXT;
+ALTER TABLE assignments DROP CONSTRAINT IF EXISTS assignments_hospital_state_check;
+ALTER TABLE assignments ADD CONSTRAINT assignments_hospital_state_check
+  CHECK (hospital_state IN ('notified', 'acknowledged', 'admitted', 'diverted'));
+
+-- Rate-limit counters kept in the database, so limits hold across restarts and across several server processes.
+CREATE UNLOGGED TABLE IF NOT EXISTS rate_limit_hits (
+  key        TEXT PRIMARY KEY,
+  hits       INT NOT NULL,
+  reset_at   TIMESTAMPTZ NOT NULL
+);
+
+-- Reports that arrive by SMS.
+ALTER TABLE incidents DROP CONSTRAINT IF EXISTS incidents_source_check;
+ALTER TABLE incidents ADD CONSTRAINT incidents_source_check CHECK (source IN ('app', 'ussd', 'voice', 'sms'));

@@ -24,9 +24,24 @@ const config = {
   // hours rather than the minutes that apply to a moving ambulance).
   hospitalCapacityStaleMin: num(process.env.HOSPITAL_CAPACITY_STALE_MIN, 60),
   ambulanceAlertMin: num(process.env.AMBULANCE_ALERT_MIN, 2),
+  // Extra ambulances a dispatcher may send to one incident on top of the first (lead) crew.
+  maxExtraAmbulances: num(process.env.MAX_EXTRA_AMBULANCES, 5),
   // Per-IP limit on anonymous reports. Mobile networks often put many people behind one address, so keep this generous.
   reportRateLimitPerMin: num(process.env.REPORT_RATE_LIMIT_PER_MIN, 60),
   etaAvgSpeedKmh: num(process.env.ETA_AVG_SPEED_KMH, 35),
+  // Road routing (optional): an OSRM server. Empty = use the straight-line estimate above.
+  routingUrl: process.env.ROUTING_URL || '',
+  routingTimeoutMs: num(process.env.ROUTING_TIMEOUT_MS, 1500),
+  // OSRM assumes empty roads; multiply its times by this to allow for traffic.
+  routingTrafficFactor: num(process.env.ROUTING_TRAFFIC_FACTOR, 1.3),
+  // Where rate-limit counters live: 'postgres' (survives restarts, shared by every server process) or 'memory'.
+  rateLimitStore: (process.env.RATE_LIMIT_STORE || 'postgres').toLowerCase(),
+  // SMS reporting gateway (Africa's Talking inbound SMS). Falls back to the USSD key if not set separately.
+  smsSecret: process.env.SMS_SECRET || process.env.USSD_SECRET || '',
+  // Optional: send SMS replies through Africa's Talking. Without these, replies are only logged.
+  atUsername: process.env.AT_USERNAME || '',
+  atApiKey: process.env.AT_API_KEY || '',
+  atSenderId: process.env.AT_SENDER_ID || '',
   firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
   uploadDir: process.env.UPLOAD_DIR || './uploads',
   // Set to 1 when running behind a reverse proxy / PaaS (Render, Railway, Nginx) so rate limits see real client IPs.

@@ -35,6 +35,8 @@ function createApp() {
   app.use('/api/v1/auth', require('./routes/auth'));
   app.use('/api/v1/incidents', require('./routes/incidents'));
   app.use('/api/v1/ussd', require('./routes/ussd'));
+  app.use('/api/v1/sms', require('./routes/sms'));
+  app.use('/api/v1/analytics', require('./routes/analytics'));
   app.use('/api/v1/admin', require('./routes/admin'));
   app.use('/api/v1', require('./routes/resources')); // /hospitals, /ambulances/me/*, /police-units/me/*
 

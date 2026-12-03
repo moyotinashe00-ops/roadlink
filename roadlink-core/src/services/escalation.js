@@ -2,6 +2,9 @@
 // when an incident still has no ambulance.
 const config = require('../config');
 const { escalateUnresponsivePolice, alertUnassignedAmbulances } = require('./incidentService');
+const { pruneRateLimits } = require('../middleware/rateLimit');
+
+let sweeps = 0;
 
 let timer = null;
 let running = false;
@@ -16,6 +19,9 @@ function start() {
       if (n > 0) console.log(`[escalation] escalated ${n} incident(s) with no police response`);
       const a = await alertUnassignedAmbulances();
       if (a > 0) console.log(`[escalation] warned dispatch about ${a} incident(s) with no ambulance`);
+      // Every ~10 minutes, drop rate-limit counters whose window ended long ago.
+      sweeps += 1;
+      if (sweeps % Math.max(1, Math.round(600 / Math.max(5, config.escalationIntervalSec))) === 0) await pruneRateLimits();
     } catch (err) {
       console.error('[escalation] sweep failed:', err.message);
     } finally {

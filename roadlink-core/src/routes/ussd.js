@@ -10,7 +10,7 @@
 // (their number is saved) and confirm the exact spot before sending a crew.
 const crypto = require('crypto');
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { limiter: makeLimiter } = require('../middleware/rateLimit');
 const config = require('../config');
 const { query } = require('../db');
 const { createIncident } = require('../services/incidentService');
@@ -31,7 +31,7 @@ function secretOk(provided) {
 // The gateway is already authenticated by its secret key, and all USSD traffic arrives from the
 // gateway's few addresses, so a per-IP cap would throttle genuine callers during a busy period.
 // Only requests that fail the key check are rate limited.
-const limiter = rateLimit({
+const limiter = makeLimiter('ussd', {
   windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false,
   skip: (req) => config.env === 'test' || secretOk(req.query.key),
 });

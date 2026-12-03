@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { ipKeyGenerator } = require('express-rate-limit');
+const { limiter } = require('../middleware/rateLimit');
 const { z } = require('zod');
 const config = require('../config');
 const { query } = require('../db');
@@ -10,7 +11,7 @@ const { unauthorized, badRequest } = require('../middleware/errors');
 
 const router = express.Router();
 
-const loginLimiter = rateLimit({
+const loginLimiter = limiter('login', {
   windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false,
   skip: () => config.env === 'test',
   message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts. Try again later.' } },
@@ -18,7 +19,7 @@ const loginLimiter = rateLimit({
 
 // Per-account limit, so one password cannot be guessed by rotating IP addresses (and a shared office or
 // hospital address is not locked out by one person's typos on another's account).
-const accountLoginLimiter = rateLimit({
+const accountLoginLimiter = limiter('login-account', {
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false,
   skip: () => config.env === 'test',
   keyGenerator: (req) => {

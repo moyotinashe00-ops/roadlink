@@ -27,6 +27,14 @@ function milestones(r) {
   return Array.isArray(m) ? m.map((x) => ({ status: x.status, at: iso(x.at) })) : [];
 }
 
+/** The extra ambulances on an incident (beyond the lead crew), from the row's JSON column. */
+function extraAmbulances(r) {
+  const x = typeof r.extra_ambulances === 'string' ? JSON.parse(r.extra_ambulances) : r.extra_ambulances;
+  return Array.isArray(x)
+    ? x.map((e) => ({ ambulance_id: e.ambulance_id, plate_number: e.plate_number, state: e.state, eta_minutes: e.eta_minutes, eta_source: e.eta_source, assigned_at: iso(e.assigned_at) }))
+    : [];
+}
+
 function publicView(r) {
   return {
     id: r.id,
@@ -45,8 +53,14 @@ function publicView(r) {
   };
 }
 
-/** audience: 'dispatcher' (sees reporter phone) or anything else (phone withheld); see VITALS_AUDIENCES for vitals. */
-function staffView(r, audience) {
+/**
+ * audience: 'dispatcher' (sees reporter phone) or anything else (phone withheld); see VITALS_AUDIENCES for vitals.
+ * opts.ambulanceId: the viewer's ambulance. When it is one of the extra crews, `assignment.ambulance` describes that
+ * crew (its own state and ETA, `role: 'additional'`) so the crew app needs no special handling, and the lead crew
+ * moves to `assignment.lead_ambulance`.
+ */
+function staffView(r, audience, opts = {}) {
+  const extras = extraAmbulances(r);
   const out = {
     ...publicView(r),
     location_label: r.location_label,
@@ -67,16 +81,30 @@ function staffView(r, audience) {
     assignment: {
       police: r.police_unit_id ? { unit_id: r.police_unit_id, name: r.police_unit_name, state: r.police_state } : null,
       ambulance: r.ambulance_id
-        ? { ambulance_id: r.ambulance_id, plate_number: r.ambulance_plate, state: r.ambulance_state, eta_minutes: r.ambulance_eta_minutes, assigned_at: iso(r.ambulance_assigned_at) }
+        ? {
+          ambulance_id: r.ambulance_id, plate_number: r.ambulance_plate, state: r.ambulance_state, eta_minutes: r.ambulance_eta_minutes,
+          eta_source: r.ambulance_eta_source || 'estimate', assigned_at: iso(r.ambulance_assigned_at), role: 'lead',
+        }
         : null,
+      // Further crews sent to the same incident, each with its own progress.
+      extra_ambulances: extras,
       hospital: r.hospital_id
         ? {
           hospital_id: r.hospital_id, name: r.hospital_name, state: r.hospital_state, eta_minutes: r.hospital_eta_minutes,
-          assigned_at: iso(r.hospital_assigned_at), phone: r.hospital_phone, lat: r.hospital_lat, lng: r.hospital_lng,
+          eta_source: r.hospital_eta_source || 'estimate', assigned_at: iso(r.hospital_assigned_at), phone: r.hospital_phone,
+          lat: r.hospital_lat, lng: r.hospital_lng,
+          // A trauma bay is being held for this patient; `note` is the reason when the hospital turned them away.
+          bay_reserved: Boolean(r.bay_reserved), note: r.hospital_note || null,
         }
         : null,
     },
   };
+
+  const mine = opts.ambulanceId && opts.ambulanceId !== r.ambulance_id ? extras.find((e) => e.ambulance_id === opts.ambulanceId) : null;
+  if (mine) {
+    out.assignment.lead_ambulance = out.assignment.ambulance;
+    out.assignment.ambulance = { ...mine, role: 'additional' };
+  }
 
   if (audience === 'dispatcher') out.reporter_phone = r.reporter_phone;
   if (VITALS_AUDIENCES.includes(audience)) out.latest_vitals = latestVitals(r);
@@ -84,4 +112,4 @@ function staffView(r, audience) {
   return out;
 }
 
-module.exports = { publicView, staffView, VITALS_AUDIENCES };
+module.exports = { publicView, staffView, extraAmbulances, VITALS_AUDIENCES };
