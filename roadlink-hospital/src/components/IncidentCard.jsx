@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import EtaRing from './EtaRing.jsx';
 import VitalsPanel from './VitalsPanel.jsx';
 import { AMBULANCE_STATE, SEVERITY, clock } from '../lib/format.js';
+import Icon from './Icon.jsx';
 
 const DIVERT_REASONS = ['No free trauma bay', 'No surgeon available', 'Theatre unavailable', 'Equipment down'];
 
@@ -92,23 +93,23 @@ export default function IncidentCard({ incident, now, index, isNew, busy, freeBa
             <>
               <button className="btn btn--primary" disabled={busy || noBay} title={noBay ? 'No trauma bay is free. Update your capacity first.' : undefined}
                 onClick={() => onAcknowledge(incident.id, true)}>
-                Acknowledge &amp; hold a bay
+                <Icon name="bay" />Acknowledge &amp; hold a bay
               </button>
-              <button className="btn" disabled={busy} onClick={() => onAcknowledge(incident.id, false)}>Acknowledge only</button>
+              <button className="btn" disabled={busy} onClick={() => onAcknowledge(incident.id, false)}><Icon name="admit" />Acknowledge only</button>
             </>
           )}
           {hospital.state === 'acknowledged' && (
             <>
               {confirming
                 ? <button className="btn btn--confirm" disabled={busy} onClick={() => { setConfirming(false); onAdmit(incident.id); }}>Confirm: patient received</button>
-                : <button className="btn btn--primary" disabled={busy} onClick={armAdmit}>Mark admitted</button>}
-              {!hospital.bay_reserved && <button className="btn" disabled={busy || noBay} onClick={() => onReserveBay(incident.id)}>Hold a bay</button>}
+                : <button className="btn btn--primary" disabled={busy} onClick={armAdmit}><Icon name="admit" />Mark admitted</button>}
+              {!hospital.bay_reserved && <button className="btn" disabled={busy || noBay} onClick={() => onReserveBay(incident.id)}><Icon name="bay" />Hold a bay</button>}
             </>
           )}
           {['notified', 'acknowledged'].includes(hospital.state) && (
-            <button className="btn btn--ghost btn--warn" disabled={busy} onClick={() => setDiverting(true)}>Can&rsquo;t take</button>
+            <button className="btn btn--ghost btn--warn" disabled={busy} onClick={() => setDiverting(true)}><Icon name="divert" />Can&rsquo;t take</button>
           )}
-          <button className="btn btn--ghost" onClick={() => onTimeline(incident)}>Timeline</button>
+          <button className="btn btn--ghost" onClick={() => onTimeline(incident)}><Icon name="timeline" />Timeline</button>
         </footer>
       )}
     </article>

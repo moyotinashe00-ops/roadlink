@@ -31,7 +31,7 @@ class IncidentMap extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         child: FlutterMap(
           options: MapOptions(
             initialCenter: points.first,

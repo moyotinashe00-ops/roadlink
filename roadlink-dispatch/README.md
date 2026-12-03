@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/dispatch-lockup-dark.svg">
+  <img src="../brand/dispatch-lockup-light.svg" alt="RoadLink Dispatch" height="48">
+</picture>
+
 # RoadLink Dispatch
 
 The control-room console for RoadLink ZW. A dispatcher sees every incident and every vehicle on one live screen,

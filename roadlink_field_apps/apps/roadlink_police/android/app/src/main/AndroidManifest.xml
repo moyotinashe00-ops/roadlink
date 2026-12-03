@@ -2,7 +2,7 @@
     <!-- Android 13+ asks the user before alerts may be shown. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="roadlink_police"
+        android:label="RoadLink Police"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

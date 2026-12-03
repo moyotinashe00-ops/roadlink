@@ -74,7 +74,7 @@ describe('dispatcher notes', () => {
     render(<App />);
     const user = userEvent.setup();
     expect(await screen.findByText('Caller says two children in the car')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '+ Add a note' }));
+    await user.click(screen.getByRole('button', { name: 'Add a note' }));
     await user.type(screen.getByLabelText('New note'), 'Phone the family at 14:00');
     await user.click(screen.getByLabelText('Follow up next shift'));
     await user.click(screen.getByRole('button', { name: 'Save note' }));
@@ -167,15 +167,22 @@ describe('the desk', () => {
     expect(await screen.findByText(/Training server/)).toBeInTheDocument();
   });
 
-  it('switches to the night colours and remembers the choice', async () => {
+  it('switches between Auto, Light and Dark and remembers the choice', async () => {
     signIn();
     installFetch();
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Dark' }));
+    const colours = await screen.findByRole('group', { name: 'Colours' });
+    expect(within(colours).getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(colours).getByRole('button', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('roadlink.theme')).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(colours).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(colours).getByRole('button', { name: 'Light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    await user.click(within(colours).getByRole('button', { name: 'Auto' }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem('roadlink.theme')).toBeNull();
   });
 
   it('prints a report of the incident', async () => {

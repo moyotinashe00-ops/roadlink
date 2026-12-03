@@ -17,6 +17,9 @@ class FieldAppShell extends StatefulWidget {
   final IconData icon;
   final Widget Function(FieldController controller) home;
 
+  /// The app's mark, shown on the sign-in screen.
+  final Widget? mark;
+
   /// Set at build time:  flutter run --dart-define=ROADLINK_API=http://192.168.1.10:3000
   /// Defaults: 10.0.2.2 on the Android emulator (its alias for the host machine), localhost in a browser.
   static const String _defaultBaseUrl = String.fromEnvironment(
@@ -37,6 +40,7 @@ class FieldAppShell extends StatefulWidget {
     required this.accent,
     required this.icon,
     required this.home,
+    this.mark,
     this.baseUrl = _defaultBaseUrl,
     this.enablePush = false,
   });
@@ -57,6 +61,7 @@ class _FieldAppShellState extends State<FieldAppShell> {
     _c = FieldController(role: widget.role, baseUrl: widget.baseUrl, enablePush: widget.enablePush);
     _c.addListener(_onChange);
     _c.restore();
+    roadLinkTheme.load();
     _c.api.isTrainingServer().then((t) {
       if (mounted && t) setState(() => _training = true);
     });
@@ -77,12 +82,16 @@ class _FieldAppShellState extends State<FieldAppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ListenableBuilder(
+      listenable: roadLinkTheme,
+      builder: (context, _) => MaterialApp(
       title: widget.title,
       debugShowCheckedModeBanner: false,
       navigatorKey: _navKey,
-      theme: AppTheme.dark(accent: widget.accent),
-      builder: (context, child) => TrainingBanner.wrap(context, child, training: _training),
+      themeMode: roadLinkTheme.mode,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      builder: (context, child) => RoadLinkThemeScope(child: TrainingBanner.wrap(context, child, training: _training)),
       home: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
@@ -90,9 +99,10 @@ class _FieldAppShellState extends State<FieldAppShell> {
             return const Scaffold(body: HudBackground(child: Center(child: CircularProgressIndicator())));
           }
           if (_c.signedIn) return widget.home(_c);
-          return LoginScreen(controller: _c, title: widget.title, subtitle: widget.subtitle, icon: widget.icon);
+          return LoginScreen(controller: _c, title: widget.title, subtitle: widget.subtitle, icon: widget.icon, mark: widget.mark);
         },
       ),
+    ),
     );
   }
 }

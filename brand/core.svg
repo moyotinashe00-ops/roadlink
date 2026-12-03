@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="RoadLink Core"><title>RoadLink Core</title><defs><clipPath id="t-core"><rect width="48" height="48" rx="11"/></clipPath></defs>
+<g clip-path="url(#t-core)"><rect width="48" height="48" fill="#0E131B"/>
+<path d="M14 52V30A12 12 0 0 1 26 18H27" fill="none" stroke="#EEF1F5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="35" cy="18" r="8.6" fill="#F4B522"/><circle cx="35" cy="18" r="3" fill="#0E131B"/></g><rect x="0.5" y="0.5" width="47" height="47" rx="10.5" fill="none" stroke="#3A4654" stroke-width="1"/></svg>

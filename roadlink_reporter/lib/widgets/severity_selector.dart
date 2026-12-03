@@ -27,7 +27,7 @@ class SeveritySelector extends StatelessWidget {
                 // Square cells; the chosen one fills pale with dark text, like a picked station on the board.
                 color: selected ? AppColors.textPrimary : AppColors.surface,
                 border: Border.all(color: selected ? AppColors.textPrimary : AppColors.border, width: 2),
-                borderRadius: BorderRadius.zero,
+                borderRadius: RoadLinkShape.radius,
               ),
               child: Column(
                 children: [

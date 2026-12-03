@@ -22,7 +22,7 @@ Future<bool> runGuarded(BuildContext context, Future<void> Function() action) as
 String fmtClock(DateTime? t) =>
     t == null ? '—' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// The screen's paper: one flat Wayfind night colour. No glow, gradient or texture; depth comes from borders.
+/// The screen's ground: one flat Vantage colour for the current colourway. No glow or gradient; depth comes from hairlines.
 class HudBackground extends StatelessWidget {
   final Widget child;
   const HudBackground({super.key, required this.child});
@@ -135,7 +135,7 @@ class DutyToggle extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         border: Border.all(color: available ? AppColors.safe.withValues(alpha: 0.6) : AppColors.border),
       ),
       child: Row(
@@ -229,12 +229,12 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
           builder: (context, _) => Container(
             height: 76,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.zero,
+              borderRadius: RoadLinkShape.radius,
               border: Border.all(color: enabled ? color : AppColors.border, width: 2),
               color: AppColors.surface,
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.zero,
+              borderRadius: RoadLinkShape.radius,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -332,7 +332,7 @@ Future<void> showTimelineSheet(BuildContext context, RoadLinkApi api, Incident i
         builder: (context, snap) {
           Widget body;
           if (snap.hasError) {
-            body = Padding(padding: const EdgeInsets.all(20), child: Text('${snap.error}', style: const TextStyle(color: AppColors.alert)));
+            body = Padding(padding: const EdgeInsets.all(20), child: Text('${snap.error}', style: TextStyle(color: AppColors.alert)));
           } else if (!snap.hasData) {
             body = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
           } else {
@@ -342,7 +342,7 @@ Future<void> showTimelineSheet(BuildContext context, RoadLinkApi api, Incident i
                         dense: true,
                         leading: Text(fmtClock(e.at), style: RoadLinkFonts.body(color: AppColors.textMuted)),
                         title: Text(_eventLabels[e.event] ?? e.event),
-                        subtitle: Text('${e.actor}${e.note == null ? '' : ' · ${e.note}'}', style: const TextStyle(color: AppColors.textMuted)),
+                        subtitle: Text('${e.actor}${e.note == null ? '' : ' · ${e.note}'}', style: TextStyle(color: AppColors.textMuted)),
                       ))
                   .toList(),
             );

@@ -1,3 +1,6 @@
+/* RoadLink on Hallmark's Vantage theme: blue-black or steel-white ground, Geologica at light weights, hairline frames
+   marked at their corners, rounded controls, one lime signal for what needs action. Both colourways are designed:
+   light below, dark in the two blocks at the end. The viewer picks Auto (follow the computer), Light or Dark. */
 :root {
   color-scheme: light;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
@@ -5,54 +8,65 @@
   --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
-  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --color-paper: oklch(95.5% 0.006 250); --color-paper-2: oklch(91% 0.009 250); --color-paper-3: oklch(99.5% 0.005 250);
-  --color-ink: oklch(16% 0.014 262); --color-ink-2: oklch(29% 0.014 262); --color-muted: oklch(47% 0.016 260);
-  --color-rule: oklch(80% 0.011 250); --color-ink-rule: oklch(34% 0.014 262);
-  --color-accent: oklch(51% 0.22 264); --color-accent-2: oklch(81% 0.16 82); --color-accent-ink: oklch(99.5% 0.003 250); --color-focus: oklch(51% 0.22 264);
-  --font-display: "Chivo Mono", ui-monospace, monospace; --font-body: var(--font-display); --font-outlier: var(--font-body);
-  --radius-card: 0; --radius-pill: 999px; --rule-hair: 1px; --rule-bar: 2px;
-  --shadow-card: 0 24px 40px -24px oklch(8% 0.01 260 / 0.6);
-  --tracking-display: -0.03em; --display-weight: 800;
+
+  --color-paper: oklch(97% 0.005 230); --color-paper-2: oklch(93.5% 0.008 230); --color-paper-3: oklch(99.5% 0.003 230);
+  --color-ink: oklch(19% 0.016 235); --color-ink-2: oklch(34% 0.016 235); --color-muted: oklch(48% 0.018 235);
+  --color-rule: oklch(88% 0.009 230); --color-rule-2: oklch(79% 0.012 232); --color-field: oklch(60% 0.016 235);
+  --color-accent: oklch(86% 0.19 126); --color-accent-hi: oklch(90% 0.18 126); --color-accent-ink: oklch(21% 0.045 126);
+  --color-signal: oklch(47% 0.13 132); --color-focus: oklch(47% 0.13 132);
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+
+  --font-display: "Geologica Variable", "Geologica", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-body);
+  --radius-card: 6px; --radius-ctl: 10px; --radius-pill: 999px; --rule-hair: 1px; --rule-bar: 2px; --tick: 10px;
+  --shadow-card: 0 24px 48px -28px oklch(15% 0.02 235 / 0.35);
+  --tracking-display: -0.035em; --display-weight: 300; --sharp: "SHRP" 100;
 }
-/* RoadLink's own roles on the Wayfind palette. Triage colours are the domain's code, shown only as small squares
-   beside the severity word, the way a metro shows its line colours. */
+/* RoadLink's roles on the Vantage palette. Triage colours are the domain's code, shown only as small squares beside
+   the severity word; amber is kept for warnings (offline, training, overdue), lime for what needs action. */
 :root {
-  --color-sev-minor: oklch(62% 0.15 152); --color-sev-serious: var(--color-accent-2);
+  --color-sev-minor: oklch(55% 0.14 152); --color-sev-serious: oklch(76% 0.16 78);
   --color-sev-critical: oklch(57% 0.21 29); --color-sev-fatal: var(--color-ink);
-  --color-on-ink: var(--color-paper); --color-muted-on-ink: oklch(74% 0.012 255); --color-accent-on-ink: oklch(66% 0.19 264);
-  --color-warn: var(--color-accent-2);
-  --color-scrim: oklch(16% 0.014 262 / 0.55);
+  --color-warn: oklch(80% 0.16 80); --color-warn-ink: oklch(19% 0.03 70);
+  --color-accent-2: var(--color-warn);
+  --color-figure: var(--color-ink);
+  --color-on-ink: var(--color-paper);
+  --color-scrim: oklch(12% 0.014 235 / 0.55);
   --control-h: 40px; --sidebar: 384px; --panel: 452px;
 }
-
-/* Plates (the board, vitals, trauma bays, ETAs) stay dark in both themes; text on amber stays dark too. */
+/* Former ink plates (the board, vitals, trauma bays, ETAs) now follow the theme, as Vantage keeps one ground. */
 :root {
-  --color-plate: var(--color-ink); --color-plate-2: var(--color-ink-2); --color-on-plate: var(--color-paper);
-  --color-warn-ink: oklch(16% 0.014 262);
+  --color-plate: var(--color-paper); --color-plate-2: var(--color-paper-2); --color-on-plate: var(--color-ink);
+  --color-muted-on-ink: var(--color-muted); --color-accent-on-ink: var(--color-signal); --color-ink-rule: var(--color-rule);
 }
-/* Night colourway: follows the computer's setting unless the viewer picks a theme (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
   color-scheme: dark;
-  --color-paper: oklch(15% 0.012 262); --color-paper-2: oklch(21% 0.013 262); --color-paper-3: oklch(19% 0.012 262);
-  --color-ink: oklch(96% 0.005 250); --color-ink-2: oklch(84% 0.008 255); --color-muted: oklch(72% 0.012 255);
-  --color-rule: oklch(31% 0.014 262); --color-ink-rule: oklch(34% 0.014 262);
-  --color-accent: oklch(68% 0.17 264); --color-accent-ink: oklch(16% 0.014 262); --color-focus: oklch(68% 0.17 264);
-  --color-error: oklch(68% 0.18 27);
-  --color-plate: oklch(10% 0.01 262); --color-plate-2: oklch(17% 0.012 262); --color-on-plate: oklch(96% 0.005 250);
-  --shadow-card: 0 24px 40px -24px oklch(4% 0.01 260 / 0.9);
+  --color-paper: oklch(13.5% 0.012 235); --color-paper-2: oklch(17% 0.014 235); --color-paper-3: oklch(21% 0.016 235);
+  --color-ink: oklch(95% 0.006 230); --color-ink-2: oklch(82% 0.012 230); --color-muted: oklch(68% 0.016 230);
+  --color-rule: oklch(26% 0.014 235); --color-rule-2: oklch(34% 0.016 235); --color-field: oklch(56% 0.016 235);
+  --color-accent: oklch(89% 0.19 126); --color-accent-hi: oklch(93% 0.17 126); --color-accent-ink: oklch(19% 0.04 126);
+  --color-signal: oklch(89% 0.19 126); --color-focus: oklch(89% 0.19 126);
+  --color-error: oklch(70% 0.18 27);
+  --color-sev-minor: oklch(72% 0.14 152); --color-sev-critical: oklch(66% 0.2 29); --color-sev-serious: oklch(80% 0.16 80);
+  --color-scrim: oklch(6% 0.01 235 / 0.7);
+  --shadow-card: 0 24px 48px -24px oklch(3% 0.01 235 / 0.9);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: oklch(15% 0.012 262); --color-paper-2: oklch(21% 0.013 262); --color-paper-3: oklch(19% 0.012 262);
-  --color-ink: oklch(96% 0.005 250); --color-ink-2: oklch(84% 0.008 255); --color-muted: oklch(72% 0.012 255);
-  --color-rule: oklch(31% 0.014 262); --color-ink-rule: oklch(34% 0.014 262);
-  --color-accent: oklch(68% 0.17 264); --color-accent-ink: oklch(16% 0.014 262); --color-focus: oklch(68% 0.17 264);
-  --color-error: oklch(68% 0.18 27);
-  --color-plate: oklch(10% 0.01 262); --color-plate-2: oklch(17% 0.012 262); --color-on-plate: oklch(96% 0.005 250);
-  --shadow-card: 0 24px 40px -24px oklch(4% 0.01 260 / 0.9);
+  --color-paper: oklch(13.5% 0.012 235); --color-paper-2: oklch(17% 0.014 235); --color-paper-3: oklch(21% 0.016 235);
+  --color-ink: oklch(95% 0.006 230); --color-ink-2: oklch(82% 0.012 230); --color-muted: oklch(68% 0.016 230);
+  --color-rule: oklch(26% 0.014 235); --color-rule-2: oklch(34% 0.016 235); --color-field: oklch(56% 0.016 235);
+  --color-accent: oklch(89% 0.19 126); --color-accent-hi: oklch(93% 0.17 126); --color-accent-ink: oklch(19% 0.04 126);
+  --color-signal: oklch(89% 0.19 126); --color-focus: oklch(89% 0.19 126);
+  --color-error: oklch(70% 0.18 27);
+  --color-sev-minor: oklch(72% 0.14 152); --color-sev-critical: oklch(66% 0.2 29); --color-sev-serious: oklch(80% 0.16 80);
+  --color-scrim: oklch(6% 0.01 235 / 0.7);
+  --shadow-card: 0 24px 48px -24px oklch(3% 0.01 235 / 0.9);
+}
+/* The marks keep their own colours in every theme. */
+:root {
+  --brand-ink: #0E131B; --brand-paper: #EEF1F5; --brand-cobalt: #2055E1; --brand-amber: #F4B522; --brand-rim: #3A4654;
 }

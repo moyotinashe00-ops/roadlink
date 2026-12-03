@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="RoadLink Reporter"><title>RoadLink Reporter</title><defs><clipPath id="t-reporter"><rect width="48" height="48" rx="11"/></clipPath></defs>
+<g clip-path="url(#t-reporter)"><rect width="48" height="48" fill="#E5483A"/>
+<path d="M14 52V30A12 12 0 0 1 26 18H27" fill="none" stroke="#EEF1F5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="35" cy="18" r="8.6" fill="#EEF1F5"/><path d="M35 14V18.6" fill="none" stroke="#E5483A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35" cy="21.6" r="1.25" fill="#E5483A"/></g></svg>

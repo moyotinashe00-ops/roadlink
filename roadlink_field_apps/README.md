@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/police-lockup-dark.svg">
+  <img src="../brand/police-lockup-light.svg" alt="RoadLink Police" height="48">
+</picture>
+
 # RoadLink field apps: Police and Ambulance
 
 Two Flutter apps for **RoadLink ZW** (SRS §2.3, requirements **POL-01 – POL-07** and **AMB-01 – AMB-06**), built on one shared

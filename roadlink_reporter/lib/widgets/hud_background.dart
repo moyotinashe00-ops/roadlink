@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// The screen's paper: one flat Wayfind night colour. No glow, gradient or texture; depth comes from borders.
+/// The screen's ground: one flat Vantage colour for the current colourway. No glow or gradient; depth comes from hairlines.
 class HudBackground extends StatelessWidget {
   final Widget child;
   const HudBackground({super.key, required this.child});

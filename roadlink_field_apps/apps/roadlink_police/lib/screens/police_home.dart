@@ -124,6 +124,7 @@ class _PoliceHomeState extends State<PoliceHome> {
           appBar: AppBar(
             title: const Text('Police'),
             actions: [
+              const ThemeModeButton(),
               IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: c.refresh),
               IconButton(tooltip: 'Sign out', icon: const Icon(Icons.logout), onPressed: () => c.signOut()),
             ],
@@ -151,7 +152,7 @@ class _PoliceHomeState extends State<PoliceHome> {
                     if (items.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.zero),
+                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: RoadLinkShape.radius),
                         child: Text(
                           c.isAvailable
                               ? 'Standing by. You will be alerted the moment an accident is reported near you.'
@@ -186,7 +187,7 @@ class _IncidentTile extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.zero,
+          borderRadius: RoadLinkShape.radius,
           // A new alert is an amber-framed row, like a late train on the board.
           border: Border.all(color: alerted ? AppColors.amber : AppColors.border, width: 2),
         ),
@@ -225,7 +226,7 @@ class _IncomingAlertDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: const BorderSide(color: AppColors.alert, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: RoadLinkShape.radius, side: BorderSide(color: AppColors.alert, width: 2)),
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/core-lockup-dark.svg">
+  <img src="../brand/core-lockup-light.svg" alt="RoadLink Core" height="48">
+</picture>
+
 # RoadLink Core
 
 The backend for **RoadLink ZW**: the single API, real-time channel and dispatch logic that the six client

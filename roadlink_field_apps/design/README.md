@@ -20,3 +20,7 @@ Corners are square everywhere. A new alert is an amber-framed row; problems (los
 The colours and type live in [`../packages/roadlink_shared/lib/src/theme.dart`](../packages/roadlink_shared/lib/src/theme.dart).
 
 Screenshots: run the app with `flutter run -d chrome` and add captures to this folder.
+
+## Vantage, light and dark
+
+`phones-vantage-mockup.png` shows the Reporter, Police and Ambulance home and job screens in both colourways. It is a drawn mockup built from the values in `RoadLinkPalette`, not a capture: the apps were not run where this was made. Replace it with real screenshots after the first build.

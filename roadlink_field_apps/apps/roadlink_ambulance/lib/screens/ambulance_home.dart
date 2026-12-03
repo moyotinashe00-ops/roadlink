@@ -85,6 +85,7 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
           appBar: AppBar(
             title: const Text('Ambulance'),
             actions: [
+              const ThemeModeButton(),
               IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: c.refresh),
               IconButton(tooltip: 'Sign out', icon: const Icon(Icons.logout), onPressed: () => c.signOut()),
             ],
@@ -117,7 +118,7 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(j.referenceNumber, style: RoadLinkFonts.display(fontSize: 18, fontWeight: FontWeight.w700)),
-                          subtitle: Text(j.hospital?.name ?? 'Hospital', style: const TextStyle(color: AppColors.textMuted)),
+                          subtitle: Text(j.hospital?.name ?? 'Hospital', style: TextStyle(color: AppColors.textMuted)),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => _open(j.id),
                         ),
@@ -142,7 +143,7 @@ class _Standby extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 22),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         border: Border.all(color: available ? AppColors.live : AppColors.border, width: 2),
       ),
       child: Column(
@@ -178,7 +179,7 @@ class _JobCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.zero,
+          borderRadius: RoadLinkShape.radius,
           border: Border.all(color: AppColors.live, width: 2),
         ),
         child: Column(
@@ -215,7 +216,7 @@ class _NewJobDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero, side: const BorderSide(color: AppColors.alert, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: RoadLinkShape.radius, side: BorderSide(color: AppColors.alert, width: 2)),
       title: Text('New emergency job', style: RoadLinkFonts.display(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.alert, letterSpacing: 1.4)),
       content: Column(
         mainAxisSize: MainAxisSize.min,

@@ -1,11 +1,11 @@
 {
-    "name": "roadlink_police",
-    "short_name": "roadlink_police",
+    "name": "RoadLink Police",
+    "short_name": "Police",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1217",
+    "theme_color": "#0B1217",
+    "description": "RoadLink for traffic police units: accept incidents and update the scene.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

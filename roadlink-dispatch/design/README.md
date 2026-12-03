@@ -1,9 +1,8 @@
-# Dispatch console design
+# Dispatch console: design
 
-Wayfind, "platform" colourway: cool grey paper, blue-black ink, Chivo Mono throughout, square 2px ink borders,
-cobalt for what is live or selected, amber for figures. The incident queue is set as a departures board on an ink
-band: each open incident is a row, the minutes since the report are in amber, and a missing police unit, ambulance or
-hospital is an amber cell. Triage colours appear only as small squares beside the severity word.
+Vantage, from the Hallmark design skill, with a light and a dark colourway and an Auto / Light / Dark switch.
+Geologica at light weights, hairline frames, rounded controls, large light figures for the minutes since each report, and lime for what needs action. Amber
+marks warnings only. The mark in the top bar is `../../brand/dispatch.svg`.
 
 Every colour, size and space is a token in [`../src/tokens.css`](../src/tokens.css); shared element rules are in
 [`../src/base.css`](../src/base.css) and the screens in [`../src/styles.css`](../src/styles.css).
@@ -20,4 +19,4 @@ Every colour, size and space is a token in [`../src/tokens.css`](../src/tokens.c
 | Wall view for a control-room TV | `dispatch-wall-view.png` |
 | Night colours | `dispatch-console-night.png` |
 
-These were taken on a training server, which is why the amber training banner shows. The map is blank in these captures because they were taken without internet access to the OpenStreetMap tiles.
+Taken on a training server, which is why the amber training banner shows. The map is blank in these captures because they were taken without internet access to the OpenStreetMap tiles.

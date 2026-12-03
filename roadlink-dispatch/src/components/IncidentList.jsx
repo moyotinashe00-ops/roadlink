@@ -1,8 +1,8 @@
 import { AMBULANCE_STATE, HOSPITAL_STATE, POLICE_STATE, SEVERITY, STATUS, ageLabel } from '../lib/format.js';
 import { needs } from '../lib/board.js';
 
-function Chip({ label, value, missing }) {
-  return <span className={`chip ${missing ? 'chip--missing' : 'chip--ok'}`}>{label}: {value}</span>;
+function Chip({ label, value, missing, late = false }) {
+  return <span className={`chip ${late ? 'chip--late' : missing ? 'chip--missing' : 'chip--ok'}`}>{label}: {value}</span>;
 }
 
 function Card({ incident, selected, onSelect, now, viewers = [] }) {
@@ -32,7 +32,7 @@ function Card({ incident, selected, onSelect, now, viewers = [] }) {
         {open && (
           <span className="inc__chips">
             <Chip label="Police" value={a.police ? POLICE_STATE[a.police.state] || a.police.state : 'none'} missing={n.police} />
-            <Chip label="Ambulance" value={a.ambulance ? AMBULANCE_STATE[a.ambulance.state] || a.ambulance.state : (n.ambulanceOverdue ? 'OVERDUE' : 'needed')} missing={n.ambulance} />
+            <Chip label="Ambulance" value={a.ambulance ? AMBULANCE_STATE[a.ambulance.state] || a.ambulance.state : (n.ambulanceOverdue ? 'OVERDUE' : 'needed')} missing={n.ambulance} late={n.ambulanceOverdue} />
             <Chip label="Hospital" value={a.hospital ? HOSPITAL_STATE[a.hospital.state] || a.hospital.state : (a.ambulance ? 'needed' : '-')} missing={n.hospital} />
           </span>
         )}

@@ -86,7 +86,7 @@ class _ReportScreenState extends State<ReportScreen> {
         child: Wrap(
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_camera, color: AppColors.amber),
+              leading: Icon(Icons.photo_camera, color: AppColors.amber),
               title: const Text('Take photo'),
               onTap: () {
                 Navigator.pop(context);
@@ -94,7 +94,7 @@ class _ReportScreenState extends State<ReportScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library, color: AppColors.amber),
+              leading: Icon(Icons.photo_library, color: AppColors.amber),
               title: const Text('Choose from gallery'),
               onTap: () {
                 Navigator.pop(context);
@@ -264,7 +264,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   height: 90,
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.zero,
+                    borderRadius: RoadLinkShape.radius,
                     border: Border.all(color: AppColors.border),
                   ),
                   child: _photo == null
@@ -272,14 +272,14 @@ class _ReportScreenState extends State<ReportScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.add_a_photo, color: AppColors.textMuted),
+                              Icon(Icons.add_a_photo, color: AppColors.textMuted),
                               const SizedBox(width: 8),
                               Text('Attach a photo (optional)', style: RoadLinkFonts.body(color: AppColors.textMuted)),
                             ],
                           ),
                         )
                       : ClipRRect(
-                          borderRadius: BorderRadius.zero,
+                          borderRadius: RoadLinkShape.radius,
                           child: Image.memory(_photoBytes!, fit: BoxFit.cover, width: double.infinity),
                         ),
                 ),
@@ -330,7 +330,7 @@ class _LocationCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -351,7 +351,7 @@ class _LocationCard extends StatelessWidget {
                       ),
           ),
           if (locating)
-            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber))
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber))
           else if (error != null)
             TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
@@ -371,7 +371,7 @@ class _VictimStepper extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -379,12 +379,12 @@ class _VictimStepper extends StatelessWidget {
         children: [
           IconButton(
             onPressed: value > 1 ? () => onChanged(value - 1) : null,
-            icon: const Icon(Icons.remove_circle_outline, color: AppColors.amber),
+            icon: Icon(Icons.remove_circle_outline, color: AppColors.amber),
           ),
           Text('$value', style: RoadLinkFonts.display(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
           IconButton(
             onPressed: () => onChanged(value + 1),
-            icon: const Icon(Icons.add_circle_outline, color: AppColors.amber),
+            icon: Icon(Icons.add_circle_outline, color: AppColors.amber),
           ),
         ],
       ),

@@ -9,6 +9,8 @@ import CapacityPanel from './CapacityPanel.jsx';
 import TimelineDrawer from './TimelineDrawer.jsx';
 import ChangePassword from './ChangePassword.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import Icon from './Icon.jsx';
+import Logo from './Logo.jsx';
 
 const LIVE_LABEL = { online: 'Live', connecting: 'Connecting…', offline: 'Reconnecting, refreshing every 15 s' };
 
@@ -70,7 +72,7 @@ export default function Board({ api, baseUrl, session, onLogout }) {
     <div className="shell">
       <header className="top">
         <div className="top__id">
-          <span className="top__mark" aria-hidden="true" />
+          <Logo part="hospital" className="top__mark" />
           <div>
             <h1>{hospital ? hospital.name : session.user.name}</h1>
             <p>RoadLink emergency intake</p>
@@ -78,10 +80,10 @@ export default function Board({ api, baseUrl, session, onLogout }) {
         </div>
         <div className="top__tools">
           <span className={`pill pill--${live}`} role="status"><i />{LIVE_LABEL[live]}</span>
-          <button className="btn btn--ghost" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound off' : 'Sound on'}</button>
+          <button className="btn btn--ghost" onClick={() => setMuted(!muted)} aria-pressed={muted}><Icon name={muted ? 'mute' : 'sound'} />{muted ? 'Sound off' : 'Sound on'}</button>
           <ThemeToggle />
-          <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}>Password</button>
-          <button className="btn btn--ghost" onClick={onLogout}>Sign out</button>
+          <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}><Icon name="key" />Password</button>
+          <button className="btn btn--ghost" onClick={onLogout}><Icon name="out" />Sign out</button>
         </div>
       </header>
 

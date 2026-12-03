@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ThemeToggle from './ThemeToggle.jsx';
+import Logo from './Logo.jsx';
 
 export default function Login({ onSubmit }) {
   const [identifier, setIdentifier] = useState('');
@@ -17,11 +18,11 @@ export default function Login({ onSubmit }) {
     <main className="login">
       <div className="login__theme"><ThemeToggle /></div>
       <div className="login__brand">
-        <span className="login__mark" aria-hidden="true" />
+        <Logo part="dispatch" className="login__mark" />
         <h1>RoadLink<br />Dispatch</h1>
         <p>The control-room console: every open incident, the map and the next unit to send.</p>
       </div>
-      <form className="login__form" onSubmit={submit}>
+      <form className="login__form ticks" onSubmit={submit}>
         <label>Email or phone
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </label>

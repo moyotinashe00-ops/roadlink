@@ -1,8 +1,8 @@
-# Hospital board design
+# Hospital board: design
 
-Wayfind, "platform" colourway, the same system as the dispatch console. The board reads as arrivals: each incoming
-patient's ETA is a large amber countdown on an ink plate (an amber block once the ambulance is late, cobalt "AT DOOR"
-when it arrives), and free trauma bays are one large figure with square steppers.
+Vantage, from the Hallmark design skill, with a light and a dark colourway and an Auto / Light / Dark switch.
+Geologica at light weights, hairline frames, rounded controls, large light figures for each patient's arrival time and the free trauma bays, and lime for what needs action. Amber
+marks warnings only. The mark in the top bar is `../../brand/hospital.svg`.
 
 Every colour, size and space is a token in [`../src/tokens.css`](../src/tokens.css); shared element rules are in
 [`../src/base.css`](../src/base.css) and the screens in [`../src/styles.css`](../src/styles.css).

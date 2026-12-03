@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/hospital-lockup-dark.svg">
+  <img src="../brand/hospital-lockup-light.svg" alt="RoadLink Hospital" height="48">
+</picture>
+
 # RoadLink Hospital
 
 Emergency-department intake board for **RoadLink ZW** (SRS §2.3 "RoadLink Hospital", requirements **HOS-01 – HOS-06**).

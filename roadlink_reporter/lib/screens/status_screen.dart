@@ -62,7 +62,7 @@ class _StatusScreenState extends State<StatusScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.zero,
+                  borderRadius: RoadLinkShape.radius,
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Column(

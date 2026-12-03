@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Icon from './Icon.jsx';
 import {
   AMBULANCE_STATE, COMMITTED, HOSPITAL_STATE, POLICE_STATE, SEVERITY, STATUS, ageLabel, clock, distanceLabel, etaLabel, minutesLabel, vitalsRows,
 } from '../lib/format.js';
@@ -11,7 +12,7 @@ const eventLabel = (e) => {
 /** The newest vitals the ambulance crew has recorded (also what the receiving hospital sees). */
 function Vitals({ vitals }) {
   return (
-    <section className="vitals" aria-label="Patient vitals">
+    <section className="vitals ticks" aria-label="Patient vitals">
       <h4 className="vitals__title">Crew vitals <small>recorded {clock(vitals.recorded_at)}</small></h4>
       <dl className="vitals__grid">
         {vitalsRows(vitals).map((r) => (
@@ -95,7 +96,7 @@ function Notes({ api, incidentId, version, onError }) {
         </ul>
       )}
       {!writing ? (
-        <button type="button" className="btn btn--ghost" onClick={() => setWriting(true)}>+ Add a note</button>
+        <button type="button" className="btn btn--ghost" onClick={() => setWriting(true)}><Icon name="note" />Add a note</button>
       ) : (
       <form className="note-form" onSubmit={add}>
         <label className="visually-hidden" htmlFor={`note-${incidentId}`}>New note</label>
@@ -235,7 +236,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
           <>
             <div className="recs__top">
               <span className="muted">Police units, available first</span>
-              <button className="btn btn--primary" disabled={busy} onClick={() => assignPolice(undefined)}>Alert nearest</button>
+              <button className="btn btn--primary" disabled={busy} onClick={() => assignPolice(undefined)}><Icon name="police" />Alert nearest</button>
             </div>
             {!recs ? recsPending : (
               <ul className="recs">
@@ -301,7 +302,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
           <>
             <div className="recs__top">
               <span className="muted">Another crew, closest first</span>
-              <button className="btn btn--primary" disabled={busy} onClick={() => addAmbulance(undefined)}>Send nearest</button>
+              <button className="btn btn--primary" disabled={busy} onClick={() => addAmbulance(undefined)}><Icon name="ambulance" />Send nearest</button>
             </div>
             {!recs ? recsPending : recs.ambulances.length === 0 ? (
               <p className="warn">No other ambulance is available right now.</p>
@@ -330,7 +331,7 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
             )}
             <div className="recs__top">
               <span className="muted">Available ambulances, closest first</span>
-              <button className="btn btn--primary" disabled={blocked} onClick={() => assignAmbulance(undefined)}>Auto-assign best</button>
+              <button className="btn btn--primary" disabled={blocked} onClick={() => assignAmbulance(undefined)}><Icon name="ambulance" />Auto-assign best</button>
             </div>
             {!recs ? recsPending : recs.ambulances.length === 0 ? (
               <p className="warn">No ambulance is available right now.</p>
@@ -399,8 +400,8 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
       </Section>
 
       <div className="panel__foot">
-        <button className="btn btn--ghost" disabled={printing} onClick={printReport}>{printing ? 'Preparing…' : 'Print report'}</button>
-        {open && <button className="btn btn--danger btn--wide" onClick={onCloseRequest}>Close incident</button>}
+        <button className="btn btn--ghost" disabled={printing} onClick={printReport}><Icon name="print" />{printing ? 'Preparing…' : 'Print report'}</button>
+        {open && <button className="btn btn--danger btn--wide" onClick={onCloseRequest}><Icon name="close" />Close incident</button>}
       </div>
     </div>
   );

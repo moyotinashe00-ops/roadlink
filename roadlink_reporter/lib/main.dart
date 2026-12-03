@@ -31,6 +31,7 @@ class _RoadLinkReporterAppState extends State<RoadLinkReporterApp> {
   @override
   void initState() {
     super.initState();
+    roadLinkTheme.load();
     final api = ApiService();
     api.isTrainingServer().then((t) {
       api.close();
@@ -40,12 +41,17 @@ class _RoadLinkReporterAppState extends State<RoadLinkReporterApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'RoadLink Reporter',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      builder: (context, child) => TrainingBanner.wrap(context, child, training: _training),
-      home: const HomeScreen(),
+    return ListenableBuilder(
+      listenable: roadLinkTheme,
+      builder: (context, _) => MaterialApp(
+        title: 'RoadLink Reporter',
+        debugShowCheckedModeBanner: false,
+        themeMode: roadLinkTheme.mode,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        builder: (context, child) => RoadLinkThemeScope(child: TrainingBanner.wrap(context, child, training: _training)),
+        home: const HomeScreen(),
+      ),
     );
   }
 }

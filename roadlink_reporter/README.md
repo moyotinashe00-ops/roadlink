@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/reporter-lockup-dark.svg">
+  <img src="../brand/reporter-lockup-light.svg" alt="RoadLink Reporter" height="48">
+</picture>
+
 # RoadLink Reporter
 
 The citizen-facing mobile application from the RoadLink ZW SRS (§2.3, "RoadLink

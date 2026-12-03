@@ -37,6 +37,7 @@ class AmbulanceApp extends StatelessWidget {
       accent: AppColors.accent,
       icon: Icons.emergency_rounded,
       enablePush: pushEnabled,
+      mark: const RoadLinkMark.ambulance(),
       home: (controller) => AmbulanceHome(controller: controller),
     );
   }

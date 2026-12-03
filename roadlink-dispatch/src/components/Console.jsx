@@ -14,6 +14,8 @@ import NewReportPanel from './NewReportPanel.jsx';
 import HandoverDialog from './HandoverDialog.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import WallBoard from './WallBoard.jsx';
+import Icon from './Icon.jsx';
+import Logo from './Logo.jsx';
 
 const onWall = () => typeof window !== 'undefined' && window.location.hash === '#wall';
 
@@ -114,8 +116,8 @@ export default function Console({ api, baseUrl, session, onLogout }) {
       {training && <p className="training" role="status">Training server: practice incidents only. No real unit is alerted and no SMS is sent.</p>}
       <header className="top">
         <div className="top__id">
-          <span className="top__mark" aria-hidden="true" />
-          <div><h1>RoadLink Dispatch</h1><p><span>{session.user.name}</span> <span className="top__role">{session.user.role}</span></p></div>
+          <Logo part="dispatch" className="top__mark" />
+          <div><h1>RoadLink <span>Dispatch</span></h1><p><span>{session.user.name}</span> <span className="top__role">{session.user.role}</span></p></div>
         </div>
         <div className="top__stats" aria-label="Summary">
           <span className="stat"><b>{open.length}</b> open</span>
@@ -124,15 +126,15 @@ export default function Console({ api, baseUrl, session, onLogout }) {
         <div className="top__tools">
           <span className={`pill pill--${live === 'connecting' ? 'connecting' : live}`}><i />{live === 'online' ? 'Live' : live === 'connecting' ? 'Connecting' : 'Offline, polling'}</span>
           {isAdmin && (
-            <button className="btn btn--ghost" aria-pressed={view === 'admin'} onClick={() => setView(view === 'admin' ? 'dispatch' : 'admin')}>{view === 'admin' ? 'Back to dispatch' : 'Admin'}</button>
+            <button className="btn btn--ghost" aria-pressed={view === 'admin'} onClick={() => setView(view === 'admin' ? 'dispatch' : 'admin')}><Icon name="admin" />{view === 'admin' ? 'Back to dispatch' : 'Admin'}</button>
           )}
-          <button className="btn btn--primary" onClick={() => { setView('dispatch'); setCreating(true); setPicked(null); setSelectedId(null); }} disabled={creating && view === 'dispatch'}>New report</button>
-          <button className="btn btn--ghost" onClick={() => setHandover(true)}>Handover</button>
-          <button className="btn btn--ghost" onClick={openWall}>Wall view</button>
-          <button className="btn btn--ghost" onClick={toggleMute} aria-pressed={muted}>{muted ? 'Sound off' : 'Sound on'}</button>
+          <button className="btn btn--primary" onClick={() => { setView('dispatch'); setCreating(true); setPicked(null); setSelectedId(null); }} disabled={creating && view === 'dispatch'}><Icon name="plus" />New report</button>
+          <button className="btn btn--ghost" onClick={() => setHandover(true)}><Icon name="handover" />Handover</button>
+          <button className="btn btn--ghost" onClick={openWall}><Icon name="wall" />Wall view</button>
+          <button className="btn btn--ghost" onClick={toggleMute} aria-pressed={muted}><Icon name={muted ? 'mute' : 'sound'} />{muted ? 'Sound off' : 'Sound on'}</button>
           <ThemeToggle />
-          <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}>Password</button>
-          <button className="btn btn--ghost" onClick={onLogout}>Sign out</button>
+          <button className="btn btn--ghost" onClick={() => setChangingPassword(true)}><Icon name="key" />Password</button>
+          <button className="btn btn--ghost" onClick={onLogout}><Icon name="out" />Sign out</button>
         </div>
       </header>
 

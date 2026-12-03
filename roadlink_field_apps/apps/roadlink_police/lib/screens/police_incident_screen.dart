@@ -35,7 +35,7 @@ class _NoLongerAssigned extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle_outline, size: 56, color: AppColors.safe),
+                Icon(Icons.check_circle_outline, size: 56, color: AppColors.safe),
                 const SizedBox(height: 16),
                 Text('This incident is closed or no longer assigned to your unit.',
                     textAlign: TextAlign.center, style: RoadLinkFonts.body(fontSize: 16)),

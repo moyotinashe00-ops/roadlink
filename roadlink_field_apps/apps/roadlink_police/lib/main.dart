@@ -37,6 +37,7 @@ class PoliceApp extends StatelessWidget {
       accent: AppColors.accent,
       icon: Icons.local_police_rounded,
       enablePush: pushEnabled,
+      mark: const RoadLinkMark.police(),
       home: (controller) => PoliceHome(controller: controller),
     );
   }

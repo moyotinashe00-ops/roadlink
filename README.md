@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/roadlink-lockup-dark.svg">
+  <img src="brand/roadlink-lockup-light.svg" alt="RoadLink" height="48">
+</picture>
+
 # RoadLink ZW
 
 Emergency road-accident reporting and dispatch for Zimbabwe. A citizen reports a crash, the nearest police unit is
@@ -123,12 +128,13 @@ Full API reference: [`roadlink-core/docs/API.md`](roadlink-core/docs/API.md). Re
 
 ## Look and feel
 
-Wayfind: public signage for a control room. Cool grey paper, blue-black ink, Chivo Mono throughout, square 2px ink
-borders, cobalt for what is live or selected, and amber for figures. The dispatch console reads as a departures board
-(each open incident a row on an ink band, minutes since the report in amber, a missing police unit, ambulance or
-hospital as an amber cell); the hospital board reads as arrivals (each patient's ETA a large amber figure on an ink
-plate). Triage colours appear only as small squares beside the severity word. Both web apps bundle their font and keep
-every colour and size in `src/tokens.css`. Each app's screenshots and design notes are in its `design/` folder.
-The three phone apps use the same system in its night colourway (blue-black paper, pale ink, Chivo Mono, square
-borders), because crews read them in vehicles at night; the colours live in `AppColors` and the type in `RoadLinkFonts`
+Vantage, from the Hallmark design skill: a quiet instrument look. Geologica at light weights, hairline frames marked
+at their corners, rounded controls, large light figures for minutes, ETAs and free beds, and one lime signal for what
+needs action. Amber is kept for warnings (offline, overdue, training) and triage colours appear only as small squares
+beside the severity word. Every app has a light and a dark colourway and an **Auto / Light / Dark** switch: Auto
+follows the computer or phone, a choice is remembered on that device. Both web apps bundle their font and keep every
+colour and size in `src/tokens.css`; the phone apps keep theirs in `RoadLinkPalette` and `RoadLinkFonts`
 (`roadlink_shared/lib/src/theme.dart`, mirrored in `roadlink_reporter/lib/theme/app_theme.dart`).
+
+Each part has its own mark (see [`brand/`](brand/)): a rounded tile, a route line bending into a station, and a glyph
+for the part. They are the app icons, favicons and in-app logos. Each app's screenshots are in its `design/` folder.

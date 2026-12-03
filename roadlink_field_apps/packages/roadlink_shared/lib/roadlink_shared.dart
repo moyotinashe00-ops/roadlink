@@ -1,6 +1,7 @@
 library roadlink_shared;
 
 export 'src/theme.dart';
+export 'src/roadlink_mark.dart';
 export 'src/models.dart';
 export 'src/api_client.dart';
 export 'src/session.dart';

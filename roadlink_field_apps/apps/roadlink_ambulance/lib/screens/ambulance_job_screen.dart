@@ -60,7 +60,7 @@ class _JobGone extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.info_outline, size: 56, color: AppColors.amber),
+                Icon(Icons.info_outline, size: 56, color: AppColors.amber),
                 const SizedBox(height: 16),
                 Text('This job was closed, cancelled or reassigned by dispatch.', textAlign: TextAlign.center, style: RoadLinkFonts.body(fontSize: 16)),
                 const SizedBox(height: 20),
@@ -216,10 +216,10 @@ class _HospitalBlock extends StatelessWidget {
     }
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.zero, border: Border.all(color: AppColors.safe.withValues(alpha: 0.5))),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: RoadLinkShape.radius, border: Border.all(color: AppColors.safe.withValues(alpha: 0.5))),
       child: Row(
         children: [
-          const Icon(Icons.local_hospital_rounded, color: AppColors.safe),
+          Icon(Icons.local_hospital_rounded, color: AppColors.safe),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -282,7 +282,7 @@ class _VitalsBlock extends StatelessWidget {
     final v = incident.latestVitals;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.zero, border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: RoadLinkShape.radius, border: Border.all(color: AppColors.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

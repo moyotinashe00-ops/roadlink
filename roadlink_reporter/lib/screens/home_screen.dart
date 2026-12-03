@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/incident.dart';
 import '../services/report_queue.dart';
 import '../theme/app_theme.dart';
+import '../widgets/roadlink_mark.dart';
 import '../widgets/hud_background.dart';
 import '../widgets/pulse_sos_button.dart';
 import 'report_screen.dart';
@@ -96,6 +97,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const RoadLinkMark.reporter(size: 44),
+                        const SizedBox(width: 12),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -104,18 +110,24 @@ class _HomeScreenState extends State<HomeScreen> {
                           'Reporter',
                           style: RoadLinkFonts.display(
                             fontSize: 15,
-                            letterSpacing: 4,
-                            color: AppColors.amber,
-                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w400,
                           ),
                         ),
                       ],
                     ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const ThemeModeButton(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         border: Border.all(color: AppColors.border),
-                        borderRadius: BorderRadius.zero,
+                        borderRadius: RoadLinkShape.radius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -123,6 +135,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text('Harare', style: RoadLinkFonts.body(fontSize: 12, color: AppColors.textMuted)),
                         ],
                       ),
+                    ),
+                      ],
                     ),
                   ],
                 ),
@@ -161,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: _callDispatch,
-                    icon: const Icon(Icons.call, color: AppColors.amber),
+                    icon: Icon(Icons.call, color: AppColors.amber),
                     label: Text(
                       'Call the dispatch centre',
                       style: RoadLinkFonts.display(fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.amber),
@@ -193,12 +207,12 @@ class _PendingCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.zero,
+        borderRadius: RoadLinkShape.radius,
         border: Border.all(color: AppColors.amber, width: 2),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_rounded, color: AppColors.amber),
+          Icon(Icons.cloud_off_rounded, color: AppColors.amber),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -238,12 +252,12 @@ class _ActiveReportCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.zero,
+          borderRadius: RoadLinkShape.radius,
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
           children: [
-            const Icon(Icons.route, color: AppColors.amber),
+            Icon(Icons.route, color: AppColors.amber),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -257,7 +271,7 @@ class _ActiveReportCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: AppColors.textMuted),
+            Icon(Icons.chevron_right, color: AppColors.textMuted),
           ],
         ),
       ),

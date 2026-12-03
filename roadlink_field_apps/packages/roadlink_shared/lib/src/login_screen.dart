@@ -10,7 +10,8 @@ class LoginScreen extends StatefulWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  const LoginScreen({super.key, required this.controller, required this.title, required this.subtitle, required this.icon});
+  final Widget? mark;
+  const LoginScreen({super.key, required this.controller, required this.title, required this.subtitle, required this.icon, this.mark});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -58,16 +59,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(color: accent, border: Border.all(color: AppColors.textPrimary, width: 2)),
-                      child: Icon(widget.icon, color: Colors.white, size: 36),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        widget.mark ??
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(color: accent, borderRadius: RoadLinkShape.radius),
+                              child: Icon(widget.icon, color: AppColors.ink, size: 36),
+                            ),
+                        const Spacer(),
+                        const ThemeModeButton(),
+                      ],
                     ),
                     const SizedBox(height: 22),
                     Text('RoadLink', style: Theme.of(context).textTheme.displayLarge),
                     Text(widget.title,
-                        style: RoadLinkFonts.display(fontSize: 16, letterSpacing: 6, color: AppColors.amber, fontWeight: FontWeight.w700)),
+                        style: RoadLinkFonts.display(fontSize: 18, letterSpacing: 0, color: AppColors.textMuted, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(widget.subtitle, style: Theme.of(context).textTheme.bodyMedium),
                     const SizedBox(height: 28),

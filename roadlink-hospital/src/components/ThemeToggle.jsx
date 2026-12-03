@@ -1,13 +1,24 @@
 import { useState } from 'react';
-import { applyTheme, currentTheme } from '../lib/theme.js';
+import { applyTheme, currentChoice } from '../lib/theme.js';
+import Icon from './Icon.jsx';
 
-/** Switches between the light and the night colours. Night suits a dark control room or a night shift. */
+const CHOICES = [
+  { value: 'auto', label: 'Auto', icon: 'auto', hint: "Follow this computer's setting" },
+  { value: 'light', label: 'Light', icon: 'sun', hint: 'Light colours, for bright rooms' },
+  { value: 'dark', label: 'Dark', icon: 'moon', hint: 'Dark colours, for a dark room or a night shift' },
+];
+
+/** Auto, Light or Dark. Auto follows the computer; a choice is remembered on this computer. */
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState(currentTheme);
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const [choice, setChoice] = useState(currentChoice);
   return (
-    <button type="button" className="btn btn--ghost" aria-pressed={theme === 'dark'} onClick={() => { applyTheme(next); setTheme(next); }}>
-      {theme === 'dark' ? 'Light' : 'Dark'}
-    </button>
+    <div className="themes" role="group" aria-label="Colours">
+      {CHOICES.map((c) => (
+        <button key={c.value} type="button" className="themes__opt" title={c.hint} aria-pressed={choice === c.value}
+          onClick={() => { applyTheme(c.value === 'auto' ? null : c.value); setChoice(c.value); }}>
+          <Icon name={c.icon} size={16} />{c.label}
+        </button>
+      ))}
+    </div>
   );
 }
