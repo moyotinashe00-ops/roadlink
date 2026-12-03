@@ -26,7 +26,7 @@ function createApp() {
   app.get('/health', async (req, res) => {
     try {
       await query('SELECT 1');
-      res.json({ status: 'ok' });
+      res.json({ status: 'ok', ...(config.trainingMode ? { training: true } : {}) }); // a practice server says so
     } catch {
       res.status(503).json({ status: 'database_unavailable' });
     }

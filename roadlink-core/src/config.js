@@ -42,6 +42,11 @@ const config = {
   atUsername: process.env.AT_USERNAME || '',
   atApiKey: process.env.AT_API_KEY || '',
   atSenderId: process.env.AT_SENDER_ID || '',
+  // Text the reporter when an ambulance is on its way and when the incident closes (only reports that carry a
+  // phone number: USSD, SMS and phoned-in reports). Off with SMS_FOLLOWUP=false.
+  smsFollowup: bool(process.env.SMS_FOLLOWUP, true),
+  // A practice server: no push alerts and no SMS go out, and every screen shows a training banner.
+  trainingMode: bool(process.env.TRAINING_MODE, false),
   firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
   uploadDir: process.env.UPLOAD_DIR || './uploads',
   // Set to 1 when running behind a reverse proxy / PaaS (Render, Railway, Nginx) so rate limits see real client IPs.

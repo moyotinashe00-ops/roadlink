@@ -18,6 +18,7 @@ const config = require('../config');
 const { query } = require('../db');
 const { createIncident } = require('../services/incidentService');
 const { limiter: makeLimiter } = require('../middleware/rateLimit');
+const { sendSms } = require('../services/sms');
 
 const router = express.Router();
 
@@ -57,27 +58,6 @@ function secretOk(provided) {
   const a = Buffer.from(String(provided));
   const b = Buffer.from(config.smsSecret);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-/** Send an SMS through Africa's Talking if configured; otherwise just log it. Never throws. */
-async function sendSms(to, message) {
-  if (!config.atUsername || !config.atApiKey || !to) {
-    if (config.env !== 'test') console.log(`[sms:dry-run] -> ${to}: ${message}`);
-    return false;
-  }
-  try {
-    const host = config.atUsername === 'sandbox' ? 'api.sandbox.africastalking.com' : 'api.africastalking.com';
-    const body = new URLSearchParams({ username: config.atUsername, to, message, ...(config.atSenderId ? { from: config.atSenderId } : {}) });
-    const res = await fetch(`https://${host}/version1/messaging`, {
-      method: 'POST', body, headers: { apiKey: config.atApiKey, Accept: 'application/json' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return true;
-  } catch (err) {
-    console.error('[sms] reply failed:', err.message);
-    return false;
-  }
 }
 
 const limiter = makeLimiter('sms', {
