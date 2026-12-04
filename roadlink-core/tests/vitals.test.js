@@ -22,6 +22,21 @@ async function incidentWithCrewAndHospital(at = h.CBD) {
   return id;
 }
 
+// Finds clinical data anywhere in a payload: a vitals field name used as a key, or a reading
+// appearing as a whole value. (Searching the JSON text for "101" is not enough: ids and
+// millisecond timestamps contain digit runs like that by chance, which made this flaky.)
+const VITAL_KEYS = new Set(['latest_vitals', 'vitals', 'pulse_bpm', 'systolic_bp', 'diastolic_bp', 'spo2_percent', 'consciousness']);
+function clinicalData(x, readings, path = '$', found = []) {
+  if (Array.isArray(x)) x.forEach((v, i) => clinicalData(v, readings, `${path}[${i}]`, found));
+  else if (x && typeof x === 'object') {
+    for (const [k, v] of Object.entries(x)) {
+      if (VITAL_KEYS.has(k)) found.push(`${path}.${k}`);
+      clinicalData(v, readings, `${path}.${k}`, found);
+    }
+  } else if (readings.some((r) => x === r || (typeof x === 'string' && x.trim() === String(r)))) found.push(`${path} = ${x}`);
+  return found;
+}
+
 describe('patient vitals (UC9, FR9, FR10)', () => {
   let id;
   const full = { pulse_bpm: 137, systolic_bp: 90, diastolic_bp: 60, spo2_percent: 93, consciousness: 'voice' };
@@ -137,8 +152,9 @@ describe('patient vitals (UC9, FR9, FR10)', () => {
     const tl = await api().get(`${base}/${id}/timeline`).set(h.auth(T.police1));
     assert.equal(tl.status, 200);
     assert.ok(tl.body.timeline.some((e) => e.event === 'vitals_recorded' && e.actor_role === 'ambulance'));
+    assert.deepEqual(clinicalData(tl.body, [137, 90, 60, 93, 96, '90/60']), [], 'timeline leaked a reading');
     const text = JSON.stringify(tl.body);
-    for (const secret of ['137', '90/60', 'unresponsive', 'voice']) assert.equal(text.includes(secret), false, `timeline leaked ${secret}`);
+    for (const secret of ['90/60', 'unresponsive', '"voice"', '"alert"']) assert.equal(text.includes(secret), false, `timeline leaked ${secret}`);
   });
 
   test('live updates: the hospital and the dispatcher get the vitals; the police unit does not', async () => {
@@ -156,7 +172,7 @@ describe('patient vitals (UC9, FR9, FR10)', () => {
       assert.equal((await gotDisp).incident.latest_vitals.spo2_percent, 95);
       const p = await gotPolice; // police still hear that the incident changed ...
       assert.equal('latest_vitals' in p.incident, false); // ... but receive no clinical data
-      assert.equal(JSON.stringify(p).includes('101'), false);
+      assert.deepEqual(clinicalData(p, [101, 95]), []);
     } finally { hosp.close(); disp.close(); police.close(); }
   });
 
