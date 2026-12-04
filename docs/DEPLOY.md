@@ -77,3 +77,17 @@ Do these in order, each in the Render Dashboard or in `render.yaml`:
 
 Every push to `main` redeploys the services whose folder changed (`roadlink-core`, `roadlink-dispatch` or
 `roadlink-hospital`). The schema is applied on every start and is safe to re-run.
+
+This needs Render's GitHub app to have access to the repository (**Account Settings > Git Deployment > Configure**).
+Without it Render can still read a public repository, but never hears about new commits, so nothing redeploys until
+you choose **Manual Deploy**. Pushes that touch only `docs/`, the phone apps or the workflows deploy nothing, which
+is expected.
+
+## Troubleshooting
+
+- **API exits with status 127 at start:** `dockerCommand` contains `&&` or quotes. Render runs it without a shell;
+  put the chain in an npm script.
+- **No training banner, everything else works:** a browser blocker is refusing `/health`. Current builds use
+  `/api/v1/status`; redeploy the web apps if they are older.
+- **The map is grey for a minute after opening:** the free API was asleep. Open `/health` first and wait for it to
+  answer.

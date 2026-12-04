@@ -64,6 +64,16 @@ app's `Incident.fromJson` / `IncidentStatus` parse. Debug and profile Android bu
 release builds do not, so use HTTPS in any real deployment. The app also uploads the optional photo
 (`POST /incidents/:id/photo`) after the report is created.
 
+## Hosting
+
+The repository's `render.yaml` runs this service on Render with Docker. See [docs/DEPLOY.md](../docs/DEPLOY.md).
+Two details matter if you change it:
+
+- Render runs `dockerCommand` without a shell, so `a && b` there fails (exit 127). Chain commands in an npm script
+  instead, as `start:training` does.
+- `/health` is for Render's health check. The web apps ask `/api/v1/status` instead, because browser ad and
+  privacy blockers often block any address containing "/health".
+
 ## Tests
 
 ```bash
