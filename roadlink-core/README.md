@@ -66,12 +66,13 @@ release builds do not, so use HTTPS in any real deployment. The app also uploads
 
 ## Hosting
 
-The repository's `render.yaml` runs this service on Render with Docker. See [docs/DEPLOY.md](../docs/DEPLOY.md).
-Two details matter if you change it:
+The training server runs this service on Railway (Amsterdam), built from this folder's `Dockerfile` with the start
+command `npm run start:training`; `render.yaml` describes the same setup on Render. See
+[docs/DEPLOY.md](../docs/DEPLOY.md). Two details matter if you change either:
 
 - Render runs `dockerCommand` without a shell, so `a && b` there fails (exit 127). Chain commands in an npm script
-  instead, as `start:training` does.
-- `/health` is for Render's health check. The web apps ask `/api/v1/status` instead, because browser ad and
+  instead, as `start:training` does; Railway's start command is set the same way.
+- `/health` is for the host's health check. The web apps ask `/api/v1/status` instead, because browser ad and
   privacy blockers often block any address containing "/health".
 
 ## Tests
