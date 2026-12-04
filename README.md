@@ -118,9 +118,11 @@ ambulances.
 
 ## Deployment
 
-`render.yaml` deploys the database, the API and both web apps to Render as a training server in a few clicks, and the
-**Android APKs** workflow builds the phone apps against it. Steps, free-plan limits and the checklist for going live
-are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+The training server runs on Railway (Amsterdam): the API at https://roadlink-core-production.up.railway.app, the
+dispatch console at https://roadlink-dispatch-production.up.railway.app and the hospital portal at
+https://roadlink-hospital-production.up.railway.app. The **Android APKs** workflow builds the phone apps against it.
+`render.yaml` still describes an equivalent Render setup. How each is set up, the limits and the checklist for going
+live are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Evaluation
 

@@ -9,7 +9,7 @@ on:
       api_url:
         description: "RoadLink Core address the apps talk to"
         required: true
-        default: "https://roadlink-zw-core.onrender.com"
+        default: "https://roadlink-core-production.up.railway.app"
       dispatch_number:
         description: "Number the ambulance app's call button dials"
         required: true

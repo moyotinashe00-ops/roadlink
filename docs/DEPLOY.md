@@ -1,4 +1,46 @@
-# Deploying RoadLink ZW on Render
+# Deploying RoadLink ZW
+
+RoadLink's training server runs on **Railway**, in its Amsterdam region (`europe-west4-drams3a`), the closest Railway
+region to Zimbabwe. An equivalent Render setup is described further down and in `render.yaml`.
+
+It is a **training server**: practice accounts, a training banner on every screen, and no push alerts or SMS sent.
+
+## Railway (current)
+
+Project `roadlink-zw`, environment `production`:
+
+| Service | What it is | Address |
+|---|---|---|
+| `PostGIS` | PostgreSQL 16 with PostGIS 3.4 (Railway's PostGIS template), data on a volume | private network only |
+| `roadlink-core` | The API, live updates and USSD/SMS gateways, built from `roadlink-core/Dockerfile` | https://roadlink-core-production.up.railway.app |
+| `roadlink-dispatch` | Dispatch console, a Vite build served by Railpack | https://roadlink-dispatch-production.up.railway.app |
+| `roadlink-hospital` | Hospital portal, a Vite build served by Railpack | https://roadlink-hospital-production.up.railway.app |
+
+How each service is set up (Railway keeps this in the service's settings, not in the repository):
+
+- Every service deploys from `moyotinashe00-ops/roadlink`, branch `main`, with its **root directory** set to its own
+  folder and **watch paths** set to that folder, so a push redeploys only the services whose folder changed.
+- `roadlink-core`: start command `npm run start:training` (migrate, seed, start), health check `/health`, restart on
+  failure. Variables: `DATABASE_URL=${{PostGIS.DATABASE_PRIVATE_URL}}` (the private network, no TLS needed),
+  `NODE_ENV=production`, `TRAINING_MODE=true`, `TRUST_PROXY=1`, `CORS_ORIGINS` (the two web apps' addresses,
+  comma-separated), and random `JWT_SECRET`, `USSD_SECRET` and `SEED_PASSWORD`.
+- `roadlink-dispatch` and `roadlink-hospital`: `VITE_API_URL` (the API's address, read at build time) and
+  `NODE_VERSION=22`. Railpack detects Vite, builds `dist` and serves it with Caddy, sending unknown paths to
+  `index.html` so the apps' own pages work on reload.
+
+### Signing in (Railway)
+
+The practice accounts are listed in the README. Their shared password is **roadlink-core > Variables >
+SEED_PASSWORD** in the Railway dashboard. It is not the Render one: each server has its own.
+
+### Railway's plans
+
+Railway's trial gives a one-time credit for 30 days, then a free plan of $1 a month whose services sleep when idle,
+which is too little for four services. The Hobby plan ($5 a month, including $5 of usage) keeps them always on;
+check railway.com/pricing for the current terms. Unlike Render's free plan, the database does not expire, and photos
+can be kept by adding a volume at `/app/uploads` on `roadlink-core`.
+
+# Render (alternative)
 
 `render.yaml` at the root of the repository is a Render Blueprint. It creates four things in Render's Frankfurt
 region, the closest Render region to Zimbabwe:
@@ -13,7 +55,7 @@ region, the closest Render region to Zimbabwe:
 It starts on the free plan as a **training server**: practice accounts, a training banner on every screen, and no
 push alerts or SMS sent.
 
-## First deploy
+### First deploy
 
 1. Sign in at render.com with your GitHub account and allow Render to read the `roadlink` repository.
 2. In the Render Dashboard choose **New > Blueprint** and pick the repository. Render reads `render.yaml` and lists
@@ -27,7 +69,7 @@ push alerts or SMS sent.
    - in the API, set `CORS_ORIGINS` to the two web apps' real addresses, separated by a comma.
 6. Open https://roadlink-zw-core.onrender.com/health. It should show `{"status":"ok","training":true}`.
 
-## Signing in
+### Signing in
 
 The practice accounts are the demo accounts from the README (`admin@roadlink.zw`, `dispatcher@roadlink.zw`,
 `hospital1@roadlink.zw`, `police1@roadlink.zw`, `ambulance1@roadlink.zw` and the rest). Their password is not the
@@ -37,14 +79,14 @@ the admin screens instead.
 
 To fill the board with practice incidents, open **roadlink-zw-core > Shell** and run `npm run training:seed`.
 
-## Phone apps
+### Phone apps
 
-GitHub builds Android APKs that talk to the hosted API: **Actions > Android APKs > Run workflow**. Keep the address it
-suggests unless Render gave the API a different one. When the run finishes, download the three APKs from its
+GitHub builds Android APKs that talk to the hosted API: **Actions > Android APKs > Run workflow**. The address it
+suggests is the Railway API; enter the Render one instead to build apps for Render. When the run finishes, download the three APKs from its
 **Artifacts** and install them on the test phones (allow installing from this source when Android asks). They are
 signed with a test key: fine for your own phones, not for the Play Store.
 
-## What the free plan means
+### What the free plan means
 
 - The API **sleeps after 15 minutes without traffic** and takes about a minute to wake on the next request. Open the
   dispatch console a minute before a demonstration. While it sleeps the police-acceptance timer does not run.
@@ -53,7 +95,7 @@ signed with a test key: fine for your own phones, not for the Play Store.
   before then if you want to keep the data.
 - The two web apps are static sites: free, and they never sleep.
 
-## Going live (after paying)
+### Going live (after paying)
 
 Do these in order, each in the Render Dashboard or in `render.yaml`:
 
@@ -73,7 +115,7 @@ Do these in order, each in the Render Dashboard or in `render.yaml`:
    and rebuild the APKs with the new API address.
 7. Rebuild the APKs if the API address changed, and reinstall them.
 
-## Updating
+### Updating
 
 Every push to `main` redeploys the services whose folder changed (`roadlink-core`, `roadlink-dispatch` or
 `roadlink-hospital`). The schema is applied on every start and is safe to re-run.
@@ -83,7 +125,7 @@ Without it Render can still read a public repository, but never hears about new 
 you choose **Manual Deploy**. Pushes that touch only `docs/`, the phone apps or the workflows deploy nothing, which
 is expected.
 
-## Troubleshooting
+### Troubleshooting
 
 - **API exits with status 127 at start:** `dockerCommand` contains `&&` or quotes. Render runs it without a shell;
   put the chain in an npm script.
