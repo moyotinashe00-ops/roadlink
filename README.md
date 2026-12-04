@@ -116,6 +116,12 @@ ambulances.
 - Dispatchers keep private notes, hand over the shift from one screen, print an incident report, and see when a
   colleague has the same incident open. `TRAINING_MODE` turns a server into a practice server.
 
+## Deployment
+
+`render.yaml` deploys the database, the API and both web apps to Render as a training server in a few clicks, and the
+**Android APKs** workflow builds the phone apps against it. Steps, free-plan limits and the checklist for going live
+are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Evaluation
 
 - `cd roadlink-core && npm run trial:latency` measures report, alert and assignment latency (p50, p90, worst) on a

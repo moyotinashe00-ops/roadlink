@@ -1,0 +1,123 @@
+# RoadLink ZW on Render: one Blueprint creates the database, the API and both web apps.
+# Render Dashboard > New > Blueprint > pick this repository. See docs/DEPLOY.md for the steps and for going live.
+#
+# Everything starts on Render's free plan as a TRAINING server (practice data, no push alerts or SMS):
+#  - the free API sleeps after 15 minutes without traffic and takes about a minute to wake;
+#  - uploaded photos are lost when it restarts;
+#  - the free database expires 30 days after it is created.
+# Before real use, move the API and the database to paid plans (plan: starter / basic-256mb) and follow
+# "Going live" in docs/DEPLOY.md.
+#
+# Service names become the web addresses (https://<name>.onrender.com). If Render reports that a name is taken and
+# gives the service a different address, update VITE_API_URL and CORS_ORIGINS below to match.
+
+databases:
+  - name: roadlink-zw-db
+    plan: free
+    region: frankfurt # Render's closest region to Zimbabwe
+    databaseName: roadlink
+    user: roadlink
+    postgresMajorVersion: "16"
+    ipAllowList: [] # only Render services can connect
+
+services:
+  # The API, real-time updates (Socket.IO) and the USSD/SMS gateways.
+  - type: web
+    name: roadlink-zw-core
+    runtime: docker
+    rootDir: roadlink-core
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Apply the schema, add the training accounts (idempotent), then serve. Remove --seed when going live.
+    dockerCommand: sh -c "node db/migrate.js --seed && node src/server.js"
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: roadlink-zw-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: TRAINING_MODE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD # the password of every training account; read it in the Dashboard
+        generateValue: true
+      - key: USSD_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CORS_ORIGINS
+        value: https://roadlink-zw-dispatch.onrender.com,https://roadlink-zw-hospital.onrender.com
+      # Set these in the Dashboard when you need them; never commit them.
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON # push alerts to the police and ambulance apps
+        sync: false
+      - key: AT_USERNAME # Africa's Talking, for SMS replies and follow-ups
+        sync: false
+      - key: AT_API_KEY
+        sync: false
+      - key: ROUTING_URL # an OSRM server for road ETAs; empty uses straight-line estimates
+        sync: false
+
+  # Dispatch console (static site: free, never sleeps).
+  - type: web
+    name: roadlink-zw-dispatch
+    runtime: static
+    rootDir: roadlink-dispatch
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://roadlink-zw-core.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+  # Hospital board (static site: free, never sleeps).
+  - type: web
+    name: roadlink-zw-hospital
+    runtime: static
+    rootDir: roadlink-hospital
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://roadlink-zw-core.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
