@@ -29,7 +29,8 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     # Apply the schema, add the training accounts (idempotent), then serve. Remove --seed when going live.
-    dockerCommand: sh -c "node db/migrate.js --seed && node src/server.js"
+    # Render passes this without a shell, so the chained commands live in package.json.
+    dockerCommand: npm run start:training
     plan: free
     region: frankfurt
     healthCheckPath: /health

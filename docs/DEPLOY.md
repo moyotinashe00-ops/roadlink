@@ -62,7 +62,8 @@ Do these in order, each in the Render Dashboard or in `render.yaml`:
    at `/app/uploads` so photos are kept.
 3. **First administrator:** set `ADMIN_EMAIL` and a long `ADMIN_PASSWORD` (12 characters or more) on the API. On the
    next start it creates that administrator if no active one exists. Remove both afterwards.
-4. **Leave training:** set `TRAINING_MODE` to `false` and remove `--seed` from the `dockerCommand`. The API refuses to
+4. **Leave training:** set `TRAINING_MODE` to `false` and delete the `dockerCommand` line from `render.yaml` (the image then
+   migrates and starts without seeding). The API refuses to
    create practice accounts on a live server. Deactivate the practice accounts from the admin screens, then add the
    real hospitals, units, ambulances and staff there.
 5. **Alerts and SMS:** paste the Firebase service-account JSON into `FIREBASE_SERVICE_ACCOUNT_JSON`, and the Africa's
