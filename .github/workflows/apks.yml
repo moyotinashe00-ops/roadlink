@@ -38,10 +38,12 @@ jobs:
         working-directory: ${{ matrix.dir }}
     steps:
       - uses: actions/checkout@v4
+      # Java 21 to run the build: the release lint check in AGP 9.3 calls List.removeLast(), which Java 17 lacks
+      # (NoSuchMethodError). The apps themselves still compile for Java 17.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -60,17 +62,19 @@ jobs:
         env:
           API_URL: ${{ inputs.api_url }}
           DISPATCH_NUMBER: ${{ inputs.dispatch_number }}
-        # Up to three tries, a minute or two apart, so a rate-limited download gets another chance.
+        # Up to three tries, a minute or two apart, but only when a download failed (rate limit, timeout).
+        # Any other failure is real and stops at once.
         run: |
+          set -o pipefail
           for attempt in 1 2 3; do
             flutter build apk --release \
               --dart-define=ROADLINK_API="$API_URL" \
-              --dart-define=DISPATCH_NUMBER="$DISPATCH_NUMBER" && exit 0
-            [ "$attempt" = 3 ] && break
-            echo "::warning::Build attempt $attempt failed; trying again in $((attempt * 60)) s"
+              --dart-define=DISPATCH_NUMBER="$DISPATCH_NUMBER" 2>&1 | tee build.log && exit 0
+            grep -qE "status code 429|Too Many Requests|Could not GET|Could not HEAD|Read timed out|Connect timed out|Connection reset" build.log || exit 1
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::Download failed on attempt $attempt; trying again in $((attempt * 60)) s"
             sleep $((attempt * 60))
           done
-          exit 1
       - name: Name the APK
         run: cp build/app/outputs/flutter-apk/app-release.apk "roadlink-${{ matrix.project }}.apk"
       - uses: actions/upload-artifact@v4
