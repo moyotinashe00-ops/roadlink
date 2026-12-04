@@ -75,6 +75,10 @@ Sign in as `dispatcher@roadlink.zw` with the `SEED_PASSWORD` from the backend's 
 To use another backend, set `VITE_API_URL=http://host:3000`. The origin of this page (`http://localhost:5176`) must be in
 the backend's `CORS_ORIGINS`; the example `.env` and the Docker setup already include it.
 
+The training server's console is https://roadlink-dispatch-production.up.railway.app. Railway builds it from this
+folder on every push that changes it, with `VITE_API_URL` set in the service's variables: Vite bakes the address into
+the build, so changing it takes a redeploy. See [docs/DEPLOY.md](../docs/DEPLOY.md).
+
 The map uses OpenStreetMap tiles, so the machine needs internet access to show the street map. Everything else works
 without it. Tiles the console has already shown are kept by a small service worker (`public/tile-sw.js`, production
 builds only), so a short internet outage does not blank the map. A busy control room should run its own tile server and

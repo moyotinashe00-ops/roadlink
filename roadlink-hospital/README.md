@@ -17,6 +17,10 @@ npm run dev                 # http://localhost:5175  (this port is already in th
 ```
 Demo login (after `npm run db:seed` in roadlink-core): `hospital2@roadlink.zw` / `ChangeMe123!` (Harare Central) or `hospital1@…` (Parirenyatwa).
 
+The training server's portal is https://roadlink-hospital-production.up.railway.app. Railway builds it from this folder
+on every push that changes it, with `VITE_API_URL` set in the service's variables: Vite bakes the address into the
+build, so changing it takes a redeploy. See [docs/DEPLOY.md](../docs/DEPLOY.md).
+
 ## What it does
 
 | Requirement | Where |
