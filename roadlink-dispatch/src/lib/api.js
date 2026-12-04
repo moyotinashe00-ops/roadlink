@@ -80,8 +80,8 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     // The printable incident report (HTML that the browser can save as PDF).
     reportHtml: (id) => fetchBlob(`/incidents/${id}/report`, 'Report not available'),
     handover: () => request('GET', '/analytics/handover'),
-    // Is this a practice server? /health is outside /api/v1.
-    health: async () => { try { const r = await doFetch(`${baseUrl}/health`); return r.ok ? await r.json() : null; } catch { return null; } },
+    // Is this a practice server? Asked at /api/v1/status, not /health, which browser blockers often block.
+    health: async () => { try { const r = await doFetch(`${baseUrl}/api/v1/status`); return r.ok ? await r.json() : null; } catch { return null; } },
     // ---- analytics (dispatchers and administrators)
     responseTimes: (fromIso) => request('GET', `/analytics/response-times?from=${encodeURIComponent(fromIso)}`),
     incidentsCsv: (fromIso) => fetchBlob(`/analytics/incidents.csv?from=${encodeURIComponent(fromIso)}`, 'Export failed'),

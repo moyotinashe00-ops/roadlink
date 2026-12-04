@@ -189,6 +189,8 @@ describe('admin management', () => {
 describe('misc', () => {
   test('health check and unknown routes', async () => {
     assert.deepEqual((await api().get('/health')).body, { status: 'ok' });
+    // the same answer at an address browser blockers leave alone, readable from an allowed web origin
+    assert.deepEqual((await api().get('/api/v1/status')).body, { status: 'ok' });
     const nf = await api().get('/api/v1/nope');
     assert.equal(nf.status, 404);
     assert.equal(nf.body.error.code, 'NOT_FOUND');

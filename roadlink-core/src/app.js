@@ -23,7 +23,9 @@ function createApp() {
     });
   }
 
-  app.get('/health', async (req, res) => {
+  // /api/v1/status is the same check for the browser apps: ad and privacy blockers often block any address with
+  // "/health" in it, which hid the training banner. Render's health check keeps using /health.
+  app.get(['/health', '/api/v1/status'], async (req, res) => {
     try {
       await query('SELECT 1');
       res.json({ status: 'ok', ...(config.trainingMode ? { training: true } : {}) }); // a practice server says so

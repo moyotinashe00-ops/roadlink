@@ -13,7 +13,7 @@ const USER = { id: 'u1', name: 'Harare Central ED Desk', role: 'hospital', hospi
 function serve({ incidents = [], training = false } = {}) {
   globalThis.fetch = vi.fn(async (url) => {
     const ok = (body) => ({ ok: true, status: 200, json: async () => body });
-    if (url === 'http://localhost:3000/health') return ok(training ? { status: 'ok', training: true } : { status: 'ok' });
+    if (url === 'http://localhost:3000/api/v1/status') return ok(training ? { status: 'ok', training: true } : { status: 'ok' });
     const path = url.replace('http://localhost:3000/api/v1', '');
     if (path === '/auth/login') return ok({ token: 'tok', user: USER });
     if (path.startsWith('/incidents?')) return ok({ incidents });

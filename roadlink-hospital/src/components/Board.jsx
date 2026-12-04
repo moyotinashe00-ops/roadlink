@@ -24,7 +24,16 @@ export default function Board({ api, baseUrl, session, onLogout }) {
   const [changingPassword, setChangingPassword] = useState(false);
   const [training, setTraining] = useState(false); // a practice server: the patients on the board are not real
   const now = useNow();
-  useEffect(() => { let on = true; api.health().then((h) => { if (on && h && h.training) setTraining(true); }); return () => { on = false; }; }, [api]);
+  // Ask until the server answers: on a free host the first request can fail while the server wakes up.
+  useEffect(() => {
+    let on = true; let timer;
+    const ask = (tries) => Promise.resolve(api.health()).catch(() => null).then((h) => {
+      if (!on) return;
+      if (h) { if (h.training) setTraining(true); } else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
+    });
+    ask(12);
+    return () => { on = false; clearTimeout(timer); };
+  }, [api]);
 
   const mutedRef = useRef(muted);
   useEffect(() => { mutedRef.current = muted; saveMuted(muted); }, [muted]);

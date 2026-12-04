@@ -39,7 +39,16 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   const [wall, setWall] = useState(onWall); // the read-only wall-screen board (#wall in the address)
   const [training, setTraining] = useState(false); // a practice server: no real unit is alerted
 
-  useEffect(() => { let on = true; api.health().then((h) => { if (on && h && h.training) setTraining(true); }); return () => { on = false; }; }, [api]);
+  // Ask until the server answers: on a free host the first request can fail while the server wakes up.
+  useEffect(() => {
+    let on = true; let timer;
+    const ask = (tries) => Promise.resolve(api.health()).catch(() => null).then((h) => {
+      if (!on) return;
+      if (h) { if (h.training) setTraining(true); } else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
+    });
+    ask(12);
+    return () => { on = false; clearTimeout(timer); };
+  }, [api]);
   useEffect(() => {
     const sync = () => setWall(onWall());
     window.addEventListener('hashchange', sync);

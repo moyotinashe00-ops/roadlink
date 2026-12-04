@@ -162,7 +162,7 @@ describe('the desk', () => {
 
   it('shows a training banner on a practice server', async () => {
     signIn();
-    installFetch({ 'GET /health': () => ({ status: 'ok', training: true }) });
+    installFetch({ 'GET /status': () => ({ status: 'ok', training: true }) });
     render(<App />);
     expect(await screen.findByText(/Training server/)).toBeInTheDocument();
   });
