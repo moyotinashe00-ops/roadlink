@@ -2,6 +2,7 @@
 // accidents keep happening. Everything is computed from the audit trail (status_updates), so the figures are what
 // really happened, not what the system planned.
 const express = require('express');
+const { sameKind } = require('../services/practice-filter');
 const { z } = require('zod');
 const { query } = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
@@ -17,7 +18,8 @@ const period = z.object({
 const range = (q) => [q.from || new Date(Date.now() - 30 * 86400000), q.to || new Date(Date.now() + 86400000)];
 
 // One row per incident with the moment each stage was first reached. Shared by the summary and the CSV export.
-const STAGES_SQL = `
+// A function, not a constant: which kind of incident it counts follows the current mode.
+const stagesSql = () => `
   SELECT i.id, i.reference_number, i.severity, i.reported_severity, i.severity_confirmed, i.source, i.status,
          i.victim_count, i.created_at, i.closed_at, a.ambulance_eta_minutes, a.ambulance_eta_source, a.ambulance_assigned_at,
          (SELECT substr(su.event, 17) FROM status_updates su WHERE su.incident_id = i.id AND su.event LIKE 'incident\\_closed\\_%'
@@ -31,7 +33,7 @@ const STAGES_SQL = `
   FROM incidents i
   LEFT JOIN assignments a ON a.incident_id = i.id
   LEFT JOIN status_updates su ON su.incident_id = i.id
-  WHERE i.created_at >= $1 AND i.created_at < $2
+  WHERE i.created_at >= $1 AND i.created_at < $2 AND ${sameKind('i')}
   GROUP BY i.id, a.ambulance_eta_minutes, a.ambulance_eta_source, a.ambulance_assigned_at`;
 
 const secs = (a, b) => `extract(epoch FROM (${b} - ${a}))`;
@@ -58,7 +60,7 @@ router.get('/response-times', validate(period, 'query'), async (req, res) => {
     round(percentile_cont(0.9) WITHIN GROUP (ORDER BY ${e}))::int AS ${k}_p90_s`).join(',');
   const etaErr = `(extract(epoch FROM (lead_on_scene - ambulance_assigned_at)) / 60.0 - ambulance_eta_minutes)`;
   const { rows: [r] } = await query(
-    `WITH t AS (${STAGES_SQL})
+    `WITH t AS (${stagesSql()})
      SELECT count(*)::int AS total_incidents,
             count(*) FILTER (WHERE status = 'closed')::int AS closed_incidents,
             count(*) FILTER (WHERE severity_confirmed AND severity <> reported_severity)::int AS severity_corrected,
@@ -73,7 +75,7 @@ router.get('/response-times', validate(period, 'query'), async (req, res) => {
     key: k, n: r[`${k}_n`], avg_s: r[`${k}_avg_s`], p50_s: r[`${k}_p50_s`], p90_s: r[`${k}_p90_s`],
   }));
   const { rows: bySeverity } = await query(
-    `WITH t AS (${STAGES_SQL})
+    `WITH t AS (${stagesSql()})
      SELECT severity, count(*)::int AS count,
             round(percentile_cont(0.5) WITHIN GROUP (ORDER BY ${INTERVALS.report_to_ambulance_on_scene}))::int AS report_to_ambulance_on_scene_p50_s
      FROM t GROUP BY severity ORDER BY array_position(ARRAY['fatal','critical','serious','minor'], severity)`, [from, to]);
@@ -101,7 +103,7 @@ router.get('/handover', async (req, res) => res.json(await require('../services/
 /** GET /analytics/incidents.csv?from&to — one line per incident with every stage time, for a spreadsheet. */
 router.get('/incidents.csv', validate(period, 'query'), async (req, res) => {
   const [from, to] = range(req.valid.query);
-  const { rows } = await query(`${STAGES_SQL} ORDER BY i.created_at`, [from, to]);
+  const { rows } = await query(`${stagesSql()} ORDER BY i.created_at`, [from, to]);
   const cols = ['reference_number', 'created_at', 'source', 'reported_severity', 'severity', 'severity_confirmed', 'victim_count',
     'status', 'outcome', 'police_accepted', 'police_on_scene', 'amb_assigned', 'amb_on_scene', 'admitted', 'closed_at',
     'ambulance_eta_minutes', 'ambulance_eta_source'];
@@ -136,7 +138,7 @@ router.get('/hotspots',
                   OVER () AS cid
          FROM incidents
          -- False alarms are not accidents, so they never make a spot look dangerous.
-         WHERE created_at > now() - make_interval(days => $1::int)
+         WHERE created_at > now() - make_interval(days => $1::int) AND ${sameKind()}
            AND NOT EXISTS (SELECT 1 FROM status_updates su
                            WHERE su.incident_id = incidents.id AND su.event = 'incident_closed_false_alarm'))
        SELECT ST_Y(ST_Centroid(ST_Collect(location::geometry))) AS lat,

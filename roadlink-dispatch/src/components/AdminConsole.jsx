@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ageLabel } from '../lib/format.js';
+import { useDialog } from '../lib/dialog.js';
 
-const TABS = [['summary', 'Summary'], ['users', 'Users'], ['ambulances', 'Ambulances'], ['police', 'Police units'], ['hospitals', 'Hospitals']];
+const TABS = [['summary', 'Summary'], ['users', 'Users'], ['ambulances', 'Ambulances'], ['police', 'Police units'], ['hospitals', 'Hospitals'], ['mode', 'Server mode']];
 const ROLES = ['dispatcher', 'police', 'ambulance', 'hospital', 'admin'];
 
 /** 197 -> "3 min 17 s". No data yet (nothing has reached that stage) -> a plain message, never "0". */
@@ -273,6 +274,116 @@ function HospitalsTab({ api, data, run }) {
   );
 }
 
+const since = (iso) => { const a = ageLabel(iso, Date.now()); return a === 'just now' ? a : `${a} ago`; };
+
+/** Confirm a switch. Going live offers to delete the practice incidents first (ticked by default). */
+function SwitchDialog({ to, practice, onConfirm, onCancel }) {
+  const [clear, setClear] = useState(practice > 0);
+  const [busy, setBusy] = useState(false);
+  const box = useDialog(onCancel);
+  const live = to === 'live';
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try { await onConfirm(clear); } finally { setBusy(false); }
+  }
+  return (
+    <div className="scrim" role="presentation">
+      <form ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={live ? 'Go live' : 'Switch to training'} onSubmit={submit}>
+        <h2>{live ? 'Go live?' : 'Switch to training?'}</h2>
+        {live ? (
+          <ul className="mode-effects">
+            <li>Every new report is real, and the nearest police unit is alerted.</li>
+            <li>Push alerts and SMS are sent, where Firebase and Africa&rsquo;s Talking are set up.</li>
+            <li>The training banner goes from every screen.</li>
+          </ul>
+        ) : (
+          <ul className="mode-effects">
+            <li>New reports become practice incidents, tagged on every screen.</li>
+            <li>No push alert or SMS is sent to anyone.</li>
+            <li>Real incidents already open stay on the board: finish them first.</li>
+          </ul>
+        )}
+        {live && practice > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} />
+            Delete the {practice} practice {practice === 1 ? 'incident' : 'incidents'} first
+          </label>
+        )}
+        <div className="dialog__actions">
+          <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+          <button className="btn btn--primary" disabled={busy}>{busy ? 'Switching…' : live ? 'Go live' : 'Switch to training'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ModeTab({ api, onError, onNotice }) {
+  const [s, setS] = useState(null);
+  const [asking, setAsking] = useState(null); // 'live' | 'training' while the confirmation is open
+  const [count, setCount] = useState(5);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.serverMode().then(setS).catch(onError), [api, onError]);
+  useEffect(() => { load(); }, [load]);
+
+  async function act(fn, done) {
+    setBusy(true);
+    try { setS(await fn()); onNotice(done); } catch (e) { onError(e); } finally { setBusy(false); }
+  }
+  async function switchTo(to, clear) {
+    try {
+      const r = await api.setServerMode(to, clear);
+      setS(r); setAsking(null);
+      onNotice(to === 'live'
+        ? `The server is live.${r.cleared ? ` ${r.cleared} practice ${r.cleared === 1 ? 'incident' : 'incidents'} deleted.` : ''}`
+        : 'The server is in training mode.');
+    } catch (e) { onError(e); }
+  }
+
+  if (!s) return <section><p className="muted">Loading&hellip;</p></section>;
+  const training = s.mode === 'training';
+  return (
+    <section className="mode">
+      <div className="admin__bar"><h2>Server mode</h2></div>
+      <div className="mode__now">
+        <span className={`mode__badge mode__badge--${s.mode}`}>{training ? 'Training' : 'Live'}</span>
+        <p>{training
+          ? 'New reports are practice incidents. Nobody is alerted and no SMS is sent, so it is safe to rehearse.'
+          : 'Reports are real. Police units, crews and hospitals are alerted as they come in.'}
+        {s.changed_by && <span className="muted"> Set by {s.changed_by}, {since(s.changed_at)}.</span>}</p>
+        <button className={training ? 'btn btn--primary' : 'btn btn--ghost'} onClick={() => setAsking(training ? 'live' : 'training')}>
+          {training ? 'Go live…' : 'Switch to training…'}
+        </button>
+      </div>
+
+      <h3>Practice incidents</h3>
+      <p className="muted">{s.practice_incidents
+        ? `${s.practice_incidents} on the system, ${s.open_practice_incidents} still open. Live figures leave them out.`
+        : 'None on the system.'}</p>
+      <div className="admin__tools">
+        {training && (
+          <>
+            <label className="field field--inline">How many
+              <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                {[3, 5, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <button className="btn btn--ghost" disabled={busy}
+              onClick={() => act(() => api.loadPractice(count), `${count} practice incidents added around Harare.`)}>Load practice incidents</button>
+          </>
+        )}
+        {s.practice_incidents > 0 && (
+          <button className="btn btn--danger" disabled={busy}
+            onClick={() => act(api.clearPractice, 'Practice incidents deleted. Their crews and units are free again.')}>Delete practice incidents</button>
+        )}
+      </div>
+      {!training && <p className="muted">To load practice incidents, switch to training first: on a live server they would alert real units.</p>}
+      {asking && <SwitchDialog to={asking} practice={s.practice_incidents} onConfirm={(clear) => switchTo(asking, clear)} onCancel={() => setAsking(null)} />}
+    </section>
+  );
+}
+
 export default function AdminConsole({ api, onError, onNotice }) {
   const [tab, setTab] = useState('summary');
   const [data, setData] = useState({ users: [], ambulances: [], police: [], hospitals: [] });
@@ -301,6 +412,7 @@ export default function AdminConsole({ api, onError, onNotice }) {
       {tab === 'ambulances' && <AmbulancesTab api={api} data={data} run={run} />}
       {tab === 'police' && <PoliceTab api={api} data={data} run={run} />}
       {tab === 'hospitals' && <HospitalsTab api={api} data={data} run={run} />}
+      {tab === 'mode' && <ModeTab api={api} onError={onError} onNotice={onNotice} />}
     </div>
   );
 }

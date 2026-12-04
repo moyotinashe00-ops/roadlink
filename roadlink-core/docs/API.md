@@ -106,7 +106,12 @@ These camelCase strings are exactly what the Flutter app's `IncidentStatus` enum
 `POST /admin/hospitals`, `PATCH /admin/hospitals/:id` ·
 `POST /admin/ambulances`, `PATCH /admin/ambulances/:id` ·
 `POST /admin/police-units`, `PATCH /admin/police-units/:id` ·
-`GET /admin/reports/summary?from&to` — counts and average response intervals computed from the audit trail.
+`GET /admin/reports/summary?from&to` — counts and average response intervals computed from the audit trail. ·
+`GET /admin/mode` → `{ mode, changed_at, changed_by, practice_incidents, open_practice_incidents }` ·
+`PUT /admin/mode { mode: "live"|"training", clear_practice? }` — switches the server; with `clear_practice` the practice
+incidents are deleted first (returns `cleared`) ·
+`POST /admin/practice-incidents { count: 1–8 }` — sample crashes around Harare, training only (`409 LIVE_MODE` otherwise) ·
+`DELETE /admin/practice-incidents` — deletes every practice incident and frees the crews, units and bays it held.
 
 ## Analytics (`dispatcher`, `admin`)
 
@@ -133,10 +138,19 @@ ambulance is on its way and when the incident is closed. Sent through Africa's T
 
 ## Training mode
 
-`TRAINING_MODE=true` makes a practice server for teaching new dispatchers, crews and hospital staff: no push
-notification and no SMS leaves the server, `GET /health` returns `{ status: "ok", training: true }`, and every app (both web
-apps and the three phone apps) shows a training banner on every screen. `npm run training:seed` fills it with a set of practice incidents (it refuses to run unless
-`TRAINING_MODE` is on).
+Training mode makes a practice server for teaching new dispatchers, crews and hospital staff: no push notification
+and no SMS leaves the server, `GET /health` returns `{ status: "ok", training: true }`, and every app (both web apps and
+the three phone apps) shows a training banner on every screen.
+
+An administrator switches it with `PUT /admin/mode` (in the dispatch console: *Admin > Server mode*). The choice is
+saved in `app_settings`, survives restarts, and every running copy of the API re-reads it every 30 seconds.
+`TRAINING_MODE` is only the starting value for a server where nobody has used the switch yet.
+
+Incidents created in training are stored with `is_practice: true` and shown with a *practice* tag. They never merge
+with a real report (or a real one with them), alert nobody, and are counted only in training: the reports and analytics
+show practice figures in training and real ones when live. `npm run training:seed` and `POST /admin/practice-incidents`
+add sample ones; both refuse on a live server. In production, `db/migrate.js --seed` does not load the practice accounts
+once the server is live.
 
 ## Rate limits
 
@@ -153,6 +167,8 @@ Connect to the server root. Staff: `io(url, { auth: { token } })`. Citizens: con
 | `incident:unassigned` | a resource that was removed from an incident (police decline, ambulance/hospital reassigned) | `{ incident_id }` |
 | `resource:location` | dispatch/admin | `{ kind: 'ambulance'\|'police', id, lat, lng, at }` |
 | `hospital:capacity` | dispatch/admin | hospital row |
+| `mode` | every socket | `{ mode: 'live'\|'training', training }`, when an administrator switches the server |
+| `incidents:removed` | every socket | `{ ids, reason: 'practice_cleared' }`: drop these incidents from the screen |
 | `auth:expired` | the staff socket | sent just before the server disconnects it |
 | `presence` | dispatch/admin | `{ viewers: [{ user_id, name, incident_id }] }`: which incident each dispatcher has open, so two people do not work the same call without knowing. A desk socket announces its own with `socket.emit('viewing', incidentId \| null)`; the server forgets it on disconnect |
 

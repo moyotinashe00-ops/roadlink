@@ -75,6 +75,11 @@ async function pushToResource(kind, resourceId, { title, body, data = {} }) {
   const column = { police: 'police_unit_id', ambulance: 'ambulance_id', hospital: 'hospital_id' }[kind];
   if (!column) return;
   try {
+    // Nor does a practice incident kept after the server went live.
+    if (data.incident_id) {
+      const { rows: [inc] } = await query('SELECT is_practice FROM incidents WHERE id = $1', [data.incident_id]);
+      if (inc && inc.is_practice) return;
+    }
     const { rows } = await query(
       `SELECT id, fcm_token FROM users WHERE ${column} = $1 AND is_active AND fcm_token IS NOT NULL`, [resourceId]);
     if (!rows.length) return;
@@ -103,4 +108,9 @@ async function pushToResource(kind, resourceId, { title, body, data = {} }) {
   }
 }
 
-module.exports = { init, fanout, tellResource, broadcastToDispatch, pushToResource };
+/** Something every connected screen needs to know at once, such as the server switching between training and live. */
+function broadcastAll(name, payload) {
+  if (io) io.emit(name, payload);
+}
+
+module.exports = { init, fanout, tellResource, broadcastToDispatch, broadcastAll, pushToResource };

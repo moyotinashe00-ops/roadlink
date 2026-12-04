@@ -100,6 +100,11 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     createHospital: (body) => request('POST', '/admin/hospitals', body),
     updateHospital: (id, body) => request('PATCH', `/admin/hospitals/${id}`, body),
     summary: (fromIso) => request('GET', `/admin/reports/summary?from=${encodeURIComponent(fromIso)}`),
+    // ---- server mode: training (practice data, nothing sent) or live
+    serverMode: () => request('GET', '/admin/mode'),
+    setServerMode: (mode, clearPractice = false) => request('PUT', '/admin/mode', { mode, clear_practice: clearPractice }),
+    loadPractice: (count) => request('POST', '/admin/practice-incidents', { count }),
+    clearPractice: () => request('DELETE', '/admin/practice-incidents'),
     ambulances: () => request('GET', '/ambulances').then((r) => r.ambulances),
     policeUnits: () => request('GET', '/police-units').then((r) => r.police_units),
   };

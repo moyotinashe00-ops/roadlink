@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { incident } from './fixtures.js';
 
-vi.mock('socket.io-client', () => ({ io: () => ({ on: () => {}, close: () => {} }) }));
+const sock = vi.hoisted(() => {
+  const handlers = {};
+  return { handlers, fire: (e, p) => (handlers[e] || []).forEach((h) => h(p)) };
+});
+vi.mock('socket.io-client', () => ({ io: () => ({ on: (e, h) => { (sock.handlers[e] ||= []).push(h); }, close: () => {} }) }));
 
 import App from '../src/App.jsx';
 
@@ -30,20 +34,42 @@ async function signIn(user) {
   await user.click(screen.getByRole('button', { name: /sign in/i }));
 }
 
-beforeEach(() => { sessionStorage.clear(); localStorage.clear(); document.documentElement.removeAttribute('data-theme'); });
+beforeEach(() => { for (const k of Object.keys(sock.handlers)) delete sock.handlers[k]; sessionStorage.clear(); localStorage.clear(); document.documentElement.removeAttribute('data-theme'); });
 
 describe('round 3 on the hospital board', () => {
   it('shows a training banner on a practice server', async () => {
     serve({ training: true });
     await signIn(userEvent.setup());
-    expect(await screen.findByText(/Training server/)).toBeInTheDocument();
+    expect(await screen.findByText(/Training mode: new patients are practice only/)).toBeInTheDocument();
+  });
+
+  it('follows a switch to live and back without a reload', async () => {
+    serve({ training: true });
+    await signIn(userEvent.setup());
+    expect(await screen.findByText(/Training mode:/)).toBeInTheDocument();
+    act(() => sock.fire('mode', { mode: 'live', training: false }));
+    await waitFor(() => expect(screen.queryByText(/Training mode:/)).not.toBeInTheDocument());
+    expect(screen.getByText('The server is now live: incoming patients are real.')).toBeInTheDocument();
+    act(() => sock.fire('mode', { mode: 'training', training: true }));
+    expect(await screen.findByText(/Training mode:/)).toBeInTheDocument();
+  });
+
+  it('tags a practice patient and drops it when practice incidents are deleted', async () => {
+    serve({ training: true, incidents: [incident({ id: 'p1', reference_number: 'RL-2600777', is_practice: true }), incident({ id: 'r1', reference_number: 'RL-2600778' })] });
+    await signIn(userEvent.setup());
+    const ref = await screen.findByText('RL-2600777');
+    expect(ref).toHaveTextContent('practice');
+    expect(screen.getByText('RL-2600778')).not.toHaveTextContent('practice');
+    act(() => sock.fire('incidents:removed', { ids: ['p1'], reason: 'practice_cleared' }));
+    await waitFor(() => expect(screen.queryByText('RL-2600777')).not.toBeInTheDocument());
+    expect(screen.getByText('RL-2600778')).toBeInTheDocument();
   });
 
   it('has no training banner on a real server', async () => {
     serve();
     await signIn(userEvent.setup());
     await screen.findByText('Harare Central Hospital');
-    expect(screen.queryByText(/Training server/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Training mode/)).not.toBeInTheDocument();
   });
 
   it('switches to the night colours', async () => {

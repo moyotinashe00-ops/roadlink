@@ -15,6 +15,7 @@ let calls;
 let db;
 
 const fresh = () => ({
+  mode: { mode: 'training', changed_at: null, changed_by: null, practice_incidents: 4, open_practice_incidents: 3 },
   users: [
     { id: 'u1', name: 'Dispatcher One', email: 'dispatcher@roadlink.zw', phone: null, role: 'dispatcher', is_active: true },
     { id: 'u2', name: 'Crew ADX-1001', email: 'ambulance1@roadlink.zw', phone: null, role: 'ambulance', ambulance_id: 'amb-1', is_active: true },
@@ -76,6 +77,21 @@ function installFetch() {
     if (method === 'POST' && path === '/admin/users') return reply({ id: 'u-new', ...body }, 201);
     if (method === 'PATCH' && path.startsWith('/admin/users/')) return reply({});
     if (method === 'POST' && path === '/admin/hospitals') return reply({ id: 'h-new', ...body }, 201);
+    if (method === 'GET' && path === '/admin/mode') return reply(db.mode);
+    if (method === 'PUT' && path === '/admin/mode') {
+      const cleared = body.clear_practice ? db.mode.practice_incidents : 0;
+      db.mode = { ...db.mode, mode: body.mode, changed_by: 'Someone', changed_at: new Date().toISOString(), practice_incidents: db.mode.practice_incidents - cleared, open_practice_incidents: body.clear_practice ? 0 : db.mode.open_practice_incidents };
+      return reply({ ...db.mode, changed: true, cleared });
+    }
+    if (method === 'POST' && path === '/admin/practice-incidents') {
+      db.mode = { ...db.mode, practice_incidents: db.mode.practice_incidents + body.count, open_practice_incidents: db.mode.open_practice_incidents + body.count };
+      return reply({ created: body.count, ...db.mode }, 201);
+    }
+    if (method === 'DELETE' && path === '/admin/practice-incidents') {
+      const cleared = db.mode.practice_incidents;
+      db.mode = { ...db.mode, practice_incidents: 0, open_practice_incidents: 0 };
+      return reply({ cleared, ...db.mode });
+    }
     return reply({ error: { code: 'NOT_MOCKED', message: `No mock for ${method} ${path}` } }, 404);
   }));
 }
@@ -242,5 +258,53 @@ describe('hospitals', () => {
     await user.type(screen.getByLabelText('Trauma bays (free now)'), '3');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(sent('POST', '/admin/hospitals').body).toEqual({ name: 'Mbuya Nehanda Clinic', lat: -17.81, lng: 31.04, trauma_bays_total: 4, trauma_bays_free: 3 }));
+  });
+});
+
+describe('server mode', () => {
+  beforeEach(() => { db = fresh(); sessionStorage.clear(); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('goes live and deletes the practice incidents in one step, after asking', async () => {
+    signIn('admin'); installFetch();
+    render(<App />);
+    const user = await openAdmin('Server mode');
+    expect(await screen.findByText('Training', { selector: '.mode__badge' })).toBeInTheDocument();
+    expect(screen.getByText(/4 on the system, 3 still open/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go live…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Go live' });
+    expect(within(dialog).getByRole('checkbox')).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Go live' }));
+    await waitFor(() => expect(sent('PUT', '/admin/mode')?.body).toEqual({ mode: 'live', clear_practice: true }));
+    expect(await screen.findByText('Live', { selector: '.mode__badge' })).toBeInTheDocument();
+    expect(screen.getByText('None on the system.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load practice incidents' })).not.toBeInTheDocument();
+  });
+
+  it('can go live and keep the practice incidents, and cancelling changes nothing', async () => {
+    signIn('admin'); installFetch();
+    render(<App />);
+    const user = await openAdmin('Server mode');
+    await user.click(await screen.findByRole('button', { name: 'Go live…' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(sent('PUT', '/admin/mode')).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Go live…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Go live' });
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Go live' }));
+    await waitFor(() => expect(sent('PUT', '/admin/mode')?.body).toEqual({ mode: 'live', clear_practice: false }));
+  });
+
+  it('loads and deletes practice incidents while in training', async () => {
+    signIn('admin'); installFetch();
+    render(<App />);
+    const user = await openAdmin('Server mode');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'How many' }), '8');
+    await user.click(screen.getByRole('button', { name: 'Load practice incidents' }));
+    await waitFor(() => expect(sent('POST', '/admin/practice-incidents')?.body).toEqual({ count: 8 }));
+    expect(await screen.findByText(/12 on the system/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete practice incidents' }));
+    await waitFor(() => expect(sent('DELETE', '/admin/practice-incidents')).toBeTruthy());
+    expect(await screen.findByText('None on the system.')).toBeInTheDocument();
   });
 });

@@ -23,14 +23,14 @@ const POLL_MS = 15000;
  * Keeps the board in sync: initial load, live Socket.IO events, and a polling fallback while the
  * live connection is down (so a dropped socket delays updates but never loses them — SRS §7.3).
  */
-export function useBoard({ api, baseUrl, token, onIncoming, onAuthLost }) {
+export function useBoard({ api, baseUrl, token, onIncoming, onAuthLost, onMode, onCapacity }) {
   const [board, dispatch] = useReducer(reducer, initialBoard);
   const [live, setLive] = useState('connecting'); // connecting | online | offline
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const cb = useRef({ onIncoming, onAuthLost });
-  useEffect(() => { cb.current = { onIncoming, onAuthLost }; });
+  const cb = useRef({ onIncoming, onAuthLost, onMode, onCapacity });
+  useEffect(() => { cb.current = { onIncoming, onAuthLost, onMode, onCapacity }; });
 
   const refresh = useCallback(async () => {
     try {
@@ -57,6 +57,8 @@ export function useBoard({ api, baseUrl, token, onIncoming, onAuthLost }) {
         setLive(s);
         if (s === 'online') refresh(); // catch up on anything missed while disconnected
       },
+      onMode: (m) => cb.current.onMode?.(m),
+      onCapacity: () => cb.current.onCapacity?.(),
     });
     return () => rt.close();
   }, [baseUrl, token, refresh]);

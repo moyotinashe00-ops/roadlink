@@ -30,7 +30,7 @@ const INCIDENT_SELECT = `
          ST_Y(i.location::geometry) AS lat, ST_X(i.location::geometry) AS lng,
          i.location_accuracy, i.location_label, i.severity, i.victim_count, i.verified_victim_count,
          i.description, i.hazard_notes, (i.photo_path IS NOT NULL) AS has_photo,
-         i.status, i.source, i.reporter_phone, i.report_count, i.created_at, i.updated_at, i.closed_at,
+         i.status, i.source, i.reporter_phone, i.report_count, i.created_at, i.updated_at, i.closed_at, i.is_practice,
          a.police_unit_id, a.police_state, a.ambulance_id, a.ambulance_state, a.ambulance_eta_minutes,
          a.hospital_id, a.hospital_state, a.hospital_eta_minutes,
          a.hospital_assigned_at, a.ambulance_assigned_at, a.ambulance_eta_source, a.hospital_eta_source,
@@ -161,9 +161,10 @@ async function createIncident(input, user = null) {
        WHERE status NOT IN ('admitted', 'closed')
          AND updated_at > now() - make_interval(mins => $3::int)   -- last activity, so a long-running scene keeps merging
          AND ST_DWithin(location, ${point}, $4)
+         AND is_practice = $5   -- a real report never merges into a practice incident, nor the reverse
        ORDER BY ST_Distance(location, ${point})
        LIMIT 1 FOR UPDATE`,
-      [lng, lat, Math.round(config.duplicateWindowMin), config.duplicateRadiusM]);
+      [lng, lat, Math.round(config.duplicateWindowMin), config.duplicateRadiusM, config.trainingMode]);
 
     if (dup.rows[0]) {
       const d = dup.rows[0];
@@ -189,10 +190,11 @@ async function createIncident(input, user = null) {
 
     const ins = await db.query(
       `INSERT INTO incidents (location, location_accuracy, location_label, severity, reported_severity, victim_count,
-                              description, source, reporter_phone, created_by)
-       VALUES (${point}, $3, $4, $5, $5, $6, $7, $8, $9, $10) RETURNING id`,
+                              description, source, reporter_phone, created_by, is_practice)
+       VALUES (${point}, $3, $4, $5, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [lng, lat, input.location_accuracy, input.location_label || null, input.severity, input.victim_count,
-        input.description || '', input.source, input.reporter_phone || null, user ? user.id : null]);
+        input.description || '', input.source, input.reporter_phone || null, user ? user.id : null,
+        config.trainingMode]); // made in training mode = a practice incident
     const id = ins.rows[0].id;
     const actor = actorOf(user, input.source === 'ussd' ? 'ussd' : 'citizen');
     await logEvent(db, id, { actor, event: 'incident_created', oldStatus: null, newStatus: 'reported', note: `Source: ${input.source}` });
@@ -484,7 +486,7 @@ const assignAmbulance = (id, user, ambulanceId, { force = false } = {}) => mutat
       await notify.pushToResource('ambulance', claimed.id, { title: 'New emergency job', body: pushText(row), data: { type: 'job_assigned', incident_id: id } });
       // Tell the person who reported it, the first time an ambulance is sent (only reports that carry a number).
       if (config.smsFollowup && row.reporter_phone && !(as && as.ambulance_id)) {
-        void sendSms(row.reporter_phone, `RoadLink: an ambulance is on the way to your report ${row.reference_number}${eta ? `, about ${eta} min away` : ''}.`);
+        if (!row.is_practice) void sendSms(row.reporter_phone, `RoadLink: an ambulance is on the way to your report ${row.reference_number}${eta ? `, about ${eta} min away` : ''}.`);
       }
     },
   };
@@ -735,7 +737,7 @@ const closeIncident = (id, user, { outcome = 'completed', note }) => mutate(id, 
     event: 'incident_closed',
     after: async (row) => {
       if (config.smsFollowup && row.reporter_phone) {
-        void sendSms(row.reporter_phone, `RoadLink: your report ${row.reference_number} is now closed. Thank you for reporting.`);
+        if (!row.is_practice) void sendSms(row.reporter_phone, `RoadLink: your report ${row.reference_number} is now closed. Thank you for reporting.`);
       }
       // A hospital that only received an additional crew is no longer on the record, so tell it directly.
       for (const e of extras) {

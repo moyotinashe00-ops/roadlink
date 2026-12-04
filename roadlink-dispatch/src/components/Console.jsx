@@ -37,14 +37,14 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   const [hotspots, setHotspots] = useState(null); // null = black-spot layer off
   const [handover, setHandover] = useState(false);
   const [wall, setWall] = useState(onWall); // the read-only wall-screen board (#wall in the address)
-  const [training, setTraining] = useState(false); // a practice server: no real unit is alerted
+  const [training, setTraining] = useState(false); // training mode: practice incidents, no real unit is alerted
 
   // Ask until the server answers: on a free host the first request can fail while the server wakes up.
   useEffect(() => {
     let on = true; let timer;
     const ask = (tries) => Promise.resolve(api.health()).catch(() => null).then((h) => {
       if (!on) return;
-      if (h) { if (h.training) setTraining(true); } else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
+      if (h) setTraining(Boolean(h.training)); else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
     });
     ask(12);
     return () => { on = false; clearTimeout(timer); };
@@ -67,10 +67,17 @@ export default function Console({ api, baseUrl, session, onLogout }) {
       if (!mutedRef.current) chime();
       setNotice({ kind: 'new', text: `New ${(SEVERITY[i.severity] || SEVERITY.minor).label.toLowerCase()} report ${i.reference_number}` });
     },
+    // An administrator switched the server (here or on another console): every screen follows at once.
+    onMode: ({ training: on }) => {
+      setTraining(on);
+      setNotice({ kind: 'ok', text: on ? 'The server is now in training mode.' : 'The server is now live: new reports are real.' });
+    },
   });
 
   const { open, closed } = useMemo(() => splitBoard(board), [board]);
   const selected = selectedId ? board.byId[selectedId] : null;
+  // The open incident was deleted (practice incidents cleared): move on to the next one.
+  useEffect(() => { if (selectedId && !loading && !board.byId[selectedId]) setSelectedId(null); }, [selectedId, loading, board]);
   const attention = open.filter(needsAction).length;
 
   // First load: put the most urgent incident in front of the dispatcher without waiting for a click.
@@ -122,7 +129,7 @@ export default function Console({ api, baseUrl, session, onLogout }) {
   return (
     <div className="console">
       <a className="skip" href="#board">Skip to the incident board</a>
-      {training && <p className="training" role="status">Training server: practice incidents only. No real unit is alerted and no SMS is sent.</p>}
+      {training && <p className="training" role="status">Training mode: new reports are practice incidents. No real unit is alerted and no SMS is sent.</p>}
       <header className="top">
         <div className="top__id">
           <Logo part="dispatch" className="top__mark" />

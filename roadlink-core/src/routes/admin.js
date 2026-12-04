@@ -1,4 +1,7 @@
 const express = require('express');
+const { sameKind } = require('../services/practice-filter');
+const mode = require('../services/mode');
+const practice = require('../services/practice');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const { query } = require('../db');
@@ -26,6 +29,43 @@ function buildUpdate(body, allowed) {
   if (!sets.length) throw badRequest('Nothing to update');
   return { sets: sets.join(', '), params };
 }
+
+// ---------------------------------------------------------------------------
+// Server mode: training (practice data, no alerts sent) or live
+// ---------------------------------------------------------------------------
+async function modeState() {
+  const { rows: [c] } = await query(
+    "SELECT count(*)::int AS total, count(*) FILTER (WHERE status <> 'closed')::int AS open FROM incidents WHERE is_practice");
+  return { ...(await mode.details()), practice_incidents: c.total, open_practice_incidents: c.open };
+}
+
+router.get('/mode', async (req, res) => res.json(await modeState()));
+
+/**
+ * PUT /admin/mode { mode: 'training'|'live', clear_practice? }
+ * clear_practice deletes every practice incident first, so a live server starts with real data only. It runs before
+ * the switch, while nothing can be sent.
+ */
+router.put('/mode',
+  validate(z.object({ mode: z.enum(['training', 'live']), clear_practice: z.boolean().default(false) }).strict()),
+  async (req, res) => {
+    const { mode: next, clear_practice: clear } = req.valid.body;
+    const cleared = clear ? await practice.clearPracticeIncidents() : 0;
+    const { changed } = await mode.set(next, req.user);
+    res.json({ ...(await modeState()), changed, cleared });
+  });
+
+router.post('/practice-incidents',
+  validate(z.object({ count: z.coerce.number().int().min(1).max(practice.SCENES.length).default(5) }).strict()),
+  async (req, res) => {
+    const created = await practice.loadPracticeIncidents(req.valid.body.count, req.user);
+    res.status(201).json({ created, ...(await modeState()) });
+  });
+
+router.delete('/practice-incidents', async (req, res) => {
+  const cleared = await practice.clearPracticeIncidents();
+  res.json({ cleared, ...(await modeState()) });
+});
 
 // ---------------------------------------------------------------------------
 // Users
@@ -172,7 +212,7 @@ router.get('/reports/summary',
            MIN(su.created_at) FILTER (WHERE su.event = 'ambulance_on_scene')   AS amb_on_scene,
            MIN(su.created_at) FILTER (WHERE su.event = 'patient_admitted')     AS admitted
          FROM incidents i JOIN status_updates su ON su.incident_id = i.id
-         WHERE i.created_at >= $1 AND i.created_at < $2
+         WHERE i.created_at >= $1 AND i.created_at < $2 AND ${sameKind('i')}
          GROUP BY i.id)
        SELECT count(*)::int AS total_incidents,
          count(*) FILTER (WHERE status = 'closed')::int AS closed_incidents,
@@ -182,8 +222,8 @@ router.get('/reports/summary',
          round(avg(extract(epoch FROM (admitted - created_at))))::int        AS avg_report_to_hospital_admission_s
        FROM t`, [from, to]);
 
-    const bySeverity = await query(`SELECT severity, count(*)::int AS count FROM incidents WHERE created_at >= $1 AND created_at < $2 GROUP BY severity ORDER BY severity`, [from, to]);
-    const bySource = await query(`SELECT source, count(*)::int AS count FROM incidents WHERE created_at >= $1 AND created_at < $2 GROUP BY source ORDER BY source`, [from, to]);
+    const bySeverity = await query(`SELECT severity, count(*)::int AS count FROM incidents WHERE created_at >= $1 AND created_at < $2 AND ${sameKind()} GROUP BY severity ORDER BY severity`, [from, to]);
+    const bySource = await query(`SELECT source, count(*)::int AS count FROM incidents WHERE created_at >= $1 AND created_at < $2 AND ${sameKind()} GROUP BY source ORDER BY source`, [from, to]);
 
     res.json({ period: { from, to }, ...times.rows[0], by_severity: bySeverity.rows, by_source: bySource.rows });
   });

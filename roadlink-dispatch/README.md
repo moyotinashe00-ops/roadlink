@@ -47,7 +47,9 @@ sends ambulances and hospitals, enters reports that callers phone in, and closes
 - **Put the board on the wall.** *Wall view* (or the `#wall` address) shows a read-only board in large type for a TV
   across the room. Escape leaves it.
 - **Switch to night colours** with *Dark*; the choice is remembered on that computer.
-- **Practise safely.** On a training server (`TRAINING_MODE`) a banner says so and no real unit is alerted.
+- **Practise safely.** *Admin > Server mode* switches the whole server between live and training. In training a banner
+  says so on every screen, new reports are tagged *practice*, and no real unit is alerted; administrators can load
+  sample crashes and delete them all again, and going live can clear them in the same step.
 
 Dispatchers and administrators can sign in. Other roles are turned away with a clear message.
 

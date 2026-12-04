@@ -164,7 +164,32 @@ describe('the desk', () => {
     signIn();
     installFetch({ 'GET /status': () => ({ status: 'ok', training: true }) });
     render(<App />);
-    expect(await screen.findByText(/Training server/)).toBeInTheDocument();
+    expect(await screen.findByText(/Training mode: new reports are practice incidents/)).toBeInTheDocument();
+  });
+
+  it('follows a switch made on another console at once: the banner goes and comes back', async () => {
+    signIn();
+    installFetch({ 'GET /status': () => ({ status: 'ok', training: true }) });
+    render(<App />);
+    expect(await screen.findByText(/Training mode:/)).toBeInTheDocument();
+    act(() => sock.fire('mode', { mode: 'live', training: false }));
+    await waitFor(() => expect(screen.queryByText(/Training mode:/)).not.toBeInTheDocument());
+    expect(screen.getByText('The server is now live: new reports are real.')).toBeInTheDocument();
+    act(() => sock.fire('mode', { mode: 'training', training: true }));
+    expect(await screen.findByText(/Training mode:/)).toBeInTheDocument();
+  });
+
+  it('tags practice incidents, and drops them from the board when they are cleared', async () => {
+    signIn();
+    incidents = [incident({ id: 'inc-p', reference_number: 'RL-2600099', is_practice: true }), incident({ id: 'inc-r', reference_number: 'RL-2600100' })];
+    installFetch();
+    render(<App />);
+    const practiceRow = await screen.findByRole('button', { name: /RL-2600099, practice/ });
+    expect(within(practiceRow).getByText('practice')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^RL-2600100,/ })).toBeInTheDocument();
+    act(() => sock.fire('incidents:removed', { ids: ['inc-p'], reason: 'practice_cleared' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /RL-2600099/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /^RL-2600100,/ })).toBeInTheDocument();
   });
 
   it('switches between Auto, Light and Dark and remembers the choice', async () => {

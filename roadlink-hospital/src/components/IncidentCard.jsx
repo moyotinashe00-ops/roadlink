@@ -51,7 +51,7 @@ export default function IncidentCard({ incident, now, index, isNew, busy, freeBa
     <article className={`card card--${sev.tone}${isNew ? ' card--new' : ''}`} style={{ '--i': index }}>
       <header className="card__head">
         <div>
-          <h3 className="card__ref">{incident.reference_number}</h3>
+          <h3 className="card__ref">{incident.reference_number}{incident.is_practice && <span className="tag-practice">practice</span>}</h3>
           <span className="card__time">Notified {clock(hospital.assigned_at)}</span>
           {incident.case_reference && <span className="card__case" data-testid="case-reference">Police case {incident.case_reference}</span>}
         </div>

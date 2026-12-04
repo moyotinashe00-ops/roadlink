@@ -15,10 +15,11 @@ function Card({ incident, selected, onSelect, now, viewers = [] }) {
       <button
         className={`inc inc--${sev.tone}${selected ? ' inc--selected' : ''}`}
         onClick={() => onSelect(incident.id)} aria-pressed={selected}
-        aria-label={`${incident.reference_number}, ${sev.label}, ${STATUS[incident.status] || incident.status}`}
+        aria-label={`${incident.reference_number}${incident.is_practice ? ', practice' : ''}, ${sev.label}, ${STATUS[incident.status] || incident.status}`}
       >
         <span className="inc__row">
           <strong className="inc__ref">{incident.reference_number}</strong>
+          {incident.is_practice && <span className="tag tag--practice">practice</span>}
           <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
         </span>
         <span className="inc__age" title="Time since the report">{ageLabel(incident.created_at, now)}</span>

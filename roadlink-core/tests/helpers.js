@@ -32,7 +32,8 @@ const PASSWORD = process.env.SEED_PASSWORD;
 async function resetDb() {
   await pool.query(fs.readFileSync(path.join(__dirname, '../db/schema.sql'), 'utf8'));
   await pool.query(`TRUNCATE status_updates, case_references, assignments, incidents, users,
-                    ambulances, police_units, hospitals, known_areas RESTART IDENTITY CASCADE`);
+                    ambulances, police_units, hospitals, known_areas, app_settings RESTART IDENTITY CASCADE`);
+  config.trainingMode = false; // every file starts on a live server; mode.test.js switches it
   await pool.query('ALTER SEQUENCE incident_ref_seq RESTART');
   await seed(pool, PASSWORD);
 }

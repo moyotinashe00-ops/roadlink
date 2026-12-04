@@ -17,6 +17,14 @@ export function applyEvent(state, { incident }) {
   return { byId: { ...state.byId, [incident.id]: { ...old, ...incident } } };
 }
 
+/** Drop incidents the server deleted (practice incidents cleared before going live). */
+export function removeIds(state, ids) {
+  if (!ids.some((id) => state.byId[id])) return state;
+  const byId = { ...state.byId };
+  ids.forEach((id) => { delete byId[id]; });
+  return { byId };
+}
+
 const time = (iso) => (iso ? new Date(iso).getTime() : 0);
 
 /** Open incidents: most urgent first, oldest first within a level. Closed: most recently closed first. */

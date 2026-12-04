@@ -80,6 +80,7 @@ function staffView(r, audience, opts = {}) {
     has_photo: r.has_photo,
     source: r.source,
     report_count: r.report_count,
+    is_practice: Boolean(r.is_practice), // made while the server was in training mode
     updated_at: iso(r.updated_at),
     closed_at: iso(r.closed_at),
     case_reference: r.case_reference || null,

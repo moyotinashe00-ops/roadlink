@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { applyEvent, initialBoard, moveResource, setAll } from './board.js';
+import { applyEvent, initialBoard, moveResource, removeIds, setAll } from './board.js';
 import { connectRealtime } from './realtime.js';
 
 export function useNow(intervalMs = 1000) {
@@ -14,6 +14,7 @@ export function useNow(intervalMs = 1000) {
 function reducer(state, action) {
   if (action.type === 'set') return setAll(state, action.list);
   if (action.type === 'event') return applyEvent(state, action.evt);
+  if (action.type === 'remove') return removeIds(state, action.ids);
   return state;
 }
 
@@ -24,7 +25,7 @@ const FLEET_REFRESH_MS = 1500;
  * Keeps the console in sync: initial load, live Socket.IO events, and a polling fallback while the live
  * connection is down, so a dropped socket delays updates but never loses them.
  */
-export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOverdue, onAuthLost }) {
+export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOverdue, onAuthLost, onMode }) {
   const [board, dispatch] = useReducer(reducer, initialBoard);
   const [fleet, setFleet] = useState({ ambulances: [], police: [] });
   const [live, setLive] = useState('connecting'); // connecting | online | offline
@@ -33,8 +34,8 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
   const [presence, setPresence] = useState([]); // [{ user_id, name, incident_id }]
   const rtRef = useRef(null);
 
-  const cb = useRef({ onNewIncident, onAmbulanceOverdue, onAuthLost });
-  useEffect(() => { cb.current = { onNewIncident, onAmbulanceOverdue, onAuthLost }; });
+  const cb = useRef({ onNewIncident, onAmbulanceOverdue, onAuthLost, onMode });
+  useEffect(() => { cb.current = { onNewIncident, onAmbulanceOverdue, onAuthLost, onMode }; });
 
   const refresh = useCallback(async () => {
     try {
@@ -77,6 +78,8 @@ export function useConsole({ api, baseUrl, token, onNewIncident, onAmbulanceOver
       onResource: (p) => setFleet((f) => moveResource(f, p)),
       onCapacity: () => {},
       onPresence: setPresence,
+      onMode: (p) => cb.current.onMode?.(p),
+      onRemoved: (ids) => { dispatch({ type: 'remove', ids }); refreshFleetSoon(); },
       onStatus: (s) => {
         if (s === 'expired') return cb.current.onAuthLost?.();
         setLive(s);

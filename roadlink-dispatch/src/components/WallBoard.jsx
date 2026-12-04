@@ -36,7 +36,7 @@ export default function WallBoard({ open, now, live, onExit }) {
               const sev = SEVERITY[i.severity] || SEVERITY.minor;
               return (
                 <tr key={i.id}>
-                  <td className="wall__ref">{i.reference_number}</td>
+                  <td className="wall__ref">{i.reference_number}{i.is_practice && <> <span className="tag tag--practice">practice</span></>}</td>
                   <td>{i.location_label || `${i.lat.toFixed(3)}, ${i.lng.toFixed(3)}`}</td>
                   <td><span className={`badge badge--${sev.tone}`}>{sev.label}</span></td>
                   <td>{STATUS[i.status] || i.status}</td>

@@ -189,11 +189,14 @@ export default function IncidentPanel({ api, incident, now, onUpdated, onCloseRe
     <div className="panel" aria-label={`Incident ${incident.reference_number}`}>
       <header className="panel__head">
         <div>
-          <h2>{incident.reference_number}</h2>
+          <h2>{incident.reference_number} {incident.is_practice && <span className="tag tag--practice">practice</span>}</h2>
           <p className="panel__status"><span>{STATUS[incident.status] || incident.status}</span> <span className="muted">reported {ageLabel(incident.created_at, now)} ago</span></p>
         </div>
         <span className={`badge badge--${sev.tone}`}>{sev.label}</span>
       </header>
+      {incident.is_practice && (
+        <p className="muted practice-note">A practice incident, made in training mode. Nothing about it is sent to anyone.</p>
+      )}
       {alsoOpenBy.length > 0 && (
         <p className="also-open" data-testid="also-open">Also open on {alsoOpenBy.join(', ')}&rsquo;s screen.</p>
       )}

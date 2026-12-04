@@ -7,9 +7,11 @@ import { io } from 'socket.io-client';
  *   onCapacity ()                           a hospital changed its trauma-bay numbers
  *   onStatus   'online' | 'offline' | 'expired'
  *   onPresence [{ user_id, name, incident_id }]  who at the desk has which incident open
+ *   onMode     { mode, training }        an administrator switched the server between training and live
+ *   onRemoved  [incident ids]            incidents deleted (practice incidents cleared before going live)
  * Returns { close, setViewing(incidentId | null) }.
  */
-export function connectRealtime({ baseUrl, token, onEvent, onResource = () => {}, onCapacity = () => {}, onStatus, onPresence = () => {} }) {
+export function connectRealtime({ baseUrl, token, onEvent, onResource = () => {}, onCapacity = () => {}, onStatus, onPresence = () => {}, onMode = () => {}, onRemoved = () => {} }) {
   const socket = io(baseUrl, { auth: { token }, reconnectionDelayMax: 5000 });
 
   socket.on('connect', () => onStatus('online'));
@@ -22,6 +24,8 @@ export function connectRealtime({ baseUrl, token, onEvent, onResource = () => {}
   socket.on('resource:location', (p) => onResource(p));
   socket.on('hospital:capacity', () => onCapacity());
   socket.on('presence', (p) => onPresence((p && p.viewers) || []));
+  socket.on('mode', (p) => { if (p && typeof p.training === 'boolean') onMode(p); });
+  socket.on('incidents:removed', (p) => onRemoved((p && p.ids) || []));
 
   let viewing = null;
   // Re-announce what this console has open after a reconnect (the server forgets on disconnect).

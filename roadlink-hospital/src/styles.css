@@ -137,6 +137,8 @@ input::placeholder { color: var(--color-muted); }
 .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); }
 .card__head > div { display: grid; gap: var(--space-3xs); min-width: 0; }
 .card__ref { font-size: var(--text-2xl); font-weight: 300; letter-spacing: -0.03em; }
+.tag-practice { margin-left: var(--space-xs); padding: 0 var(--space-xs); border: var(--rule-hair) solid var(--color-warn-ink);
+  background: var(--color-warn); color: var(--color-warn-ink); font-size: var(--text-xs); font-weight: 500; vertical-align: middle; }
 .card__time, .card__case { font-size: var(--text-sm); font-weight: 300; color: var(--color-muted); }
 .card__bay { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-accent); color: var(--color-accent-ink); font-weight: 500; font-size: var(--text-sm); }
 .card__body { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-lg); align-items: stretch; }

@@ -3,7 +3,29 @@
 RoadLink's training server runs on **Railway**, in its Amsterdam region (`europe-west4-drams3a`), the closest Railway
 region to Zimbabwe. An equivalent Render setup is described further down and in `render.yaml`.
 
-It is a **training server**: practice accounts, a training banner on every screen, and no push alerts or SMS sent.
+It starts as a **training server**: practice accounts, a training banner on every screen, and no push alerts or SMS
+sent. An administrator can switch it to live, and back, from the dispatch console (see *Live or training* below).
+
+## Live or training
+
+Sign in to the dispatch console as an administrator and open **Admin > Server mode**.
+
+- **Go live…** makes every new report real: police units and crews are alerted, and push alerts and SMS are sent
+  where Firebase and Africa's Talking are set up. The confirmation offers to delete the practice incidents first
+  (ticked by default), which frees the crews, units and trauma bays they were holding.
+- **Switch to training…** makes new reports practice incidents. They carry a *practice* tag on every screen, never
+  alert anyone, never merge with a real report, and are left out of the live figures (and real ones out of the
+  practice figures).
+- In training, **Load practice incidents** adds 3, 5 or 8 sample crashes around Harare; **Delete practice incidents**
+  removes them all.
+
+The switch takes effect at once: the dispatch consoles and hospital portals that are open drop or show the banner
+without a reload, and the choice is saved in the database, so it survives restarts and redeploys. `TRAINING_MODE`
+only decides the mode of a new server, before an administrator has ever used the switch. The mobile apps read the
+mode when they start, so reopen them after a switch.
+
+When the server is live, `npm run start:training` still migrates but no longer loads the practice accounts and
+incidents, so the start command can stay as it is.
 
 ## Railway (current)
 
@@ -77,7 +99,8 @@ public demo password: Render generated a random one. Find it under **roadlink-zw
 SEED_PASSWORD**. Changing that value later does not change accounts that already exist; change their passwords from
 the admin screens instead.
 
-To fill the board with practice incidents, open **roadlink-zw-core > Shell** and run `npm run training:seed`.
+To fill the board with practice incidents, use **Admin > Server mode > Load practice incidents** in the dispatch
+console, or open **roadlink-zw-core > Shell** and run `npm run training:seed`.
 
 ### Phone apps
 
@@ -104,8 +127,8 @@ Do these in order, each in the Render Dashboard or in `render.yaml`:
    at `/app/uploads` so photos are kept.
 3. **First administrator:** set `ADMIN_EMAIL` and a long `ADMIN_PASSWORD` (12 characters or more) on the API. On the
    next start it creates that administrator if no active one exists. Remove both afterwards.
-4. **Leave training:** set `TRAINING_MODE` to `false` and delete the `dockerCommand` line from `render.yaml` (the image then
-   migrates and starts without seeding). The API refuses to
+4. **Leave training:** use **Admin > Server mode > Go live…** in the dispatch console (or, for a fresh server, set
+   `TRAINING_MODE` to `false`). The API refuses to
    create practice accounts on a live server. Deactivate the practice accounts from the admin screens, then add the
    real hospitals, units, ambulances and staff there.
 5. **Alerts and SMS:** paste the Firebase service-account JSON into `FIREBASE_SERVICE_ACCOUNT_JSON`, and the Africa's

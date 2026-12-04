@@ -114,7 +114,8 @@ ambulances.
 - Extra crews can take their patients to different hospitals, and each hospital sees and handles only its own patient.
 - Reporters who gave a phone number get a text when an ambulance is on its way and when the incident closes.
 - Dispatchers keep private notes, hand over the shift from one screen, print an incident report, and see when a
-  colleague has the same incident open. `TRAINING_MODE` turns a server into a practice server.
+  colleague has the same incident open. An administrator switches the server between live and training from **Admin > Server mode**; practice incidents are
+  tagged everywhere, alert nobody and stay out of the live figures.
 
 ## Deployment
 

@@ -29,7 +29,7 @@ export default function Board({ api, baseUrl, session, onLogout }) {
     let on = true; let timer;
     const ask = (tries) => Promise.resolve(api.health()).catch(() => null).then((h) => {
       if (!on) return;
-      if (h) { if (h.training) setTraining(true); } else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
+      if (h) setTraining(Boolean(h.training)); else if (tries > 0) timer = setTimeout(() => ask(tries - 1), 10000);
     });
     ask(12);
     return () => { on = false; clearTimeout(timer); };
@@ -45,6 +45,12 @@ export default function Board({ api, baseUrl, session, onLogout }) {
       setNewIds((s) => new Set(s).add(inc.id));
       setTimeout(() => setNewIds((s) => { const n = new Set(s); n.delete(inc.id); return n; }), 8000);
     },
+    // An administrator switched the server: follow at once, without a reload.
+    onMode: (m) => {
+      setTraining(Boolean(m.training));
+      setToast(m.training ? 'The server is now in training mode: new patients are practice only.' : 'The server is now live: incoming patients are real.');
+    },
+    onCapacity: () => loadHospital.current?.(),
   });
 
   const loadHospital = useRef(null);
@@ -96,7 +102,7 @@ export default function Board({ api, baseUrl, session, onLogout }) {
         </div>
       </header>
 
-      {training && <p className="training">Training server: practice patients only. Nobody is on the way.</p>}
+      {training && <p className="training">Training mode: new patients are practice only. Nobody is on the way.</p>}
 
       {changingPassword && (
         <ChangePassword api={api} onCancel={() => setChangingPassword(false)}

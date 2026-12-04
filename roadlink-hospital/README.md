@@ -37,8 +37,9 @@ socket is down and the board re-syncs on reconnect, so a dropped connection dela
 The server only ever sends this hospital its own incidents, and never the reporter's phone number.
 When dispatch sends several crews from one crash to different hospitals, each hospital sees only the patient coming to
 it, marked "one of several patients from this crash", and acknowledges, holds a bay for, turns away or admits that
-patient on its own. *Dark* switches to night colours (remembered on that computer), and a training server
-(`TRAINING_MODE` on the backend) shows a banner so practice patients are never mistaken for real ones.
+patient on its own. *Dark* switches to night colours (remembered on that computer), and in training mode
+(switched by an administrator in the dispatch console) a banner shows and practice patients carry a *practice* tag, so
+they are never mistaken for real ones. The banner follows a switch at once, without a reload.
 
 ## Tests
 

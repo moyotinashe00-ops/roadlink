@@ -1,8 +1,9 @@
 // Usage: node db/migrate.js [--seed]
 //
 // Applies the schema (safe to run on every start). Then, on a server:
-//  --seed      adds the demo hospitals, units and accounts. Refused in production unless the server is a training
-//              server (TRAINING_MODE=true) with its own SEED_PASSWORD, so a live server never carries known logins.
+//  --seed      adds the demo hospitals, units and accounts, but only while the server is in training mode (the mode an
+//              administrator last chose, or TRAINING_MODE before anyone has), and in production only with its own
+//              SEED_PASSWORD. On a live server it is skipped, so a start command that always passes --seed is safe.
 //  ADMIN_EMAIL and ADMIN_PASSWORD, when both are set, create the first administrator if the system has none.
 //              That account then adds everyone else from the admin screens. Leave them unset afterwards.
 const fs = require('fs');
@@ -11,6 +12,7 @@ const bcrypt = require('bcryptjs');
 const { pool } = require('../src/db');
 const config = require('../src/config');
 const { seed } = require('./seed');
+const mode = require('../src/services/mode');
 
 async function ensureFirstAdmin() {
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -34,10 +36,12 @@ async function ensureFirstAdmin() {
     const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
     await pool.query(sql);
     console.log('[migrate] schema applied');
-    if (process.argv.includes('--seed')) {
-      if (config.env === 'production' && !config.trainingMode) {
-        throw new Error('Refusing to seed demo accounts in production. Set TRAINING_MODE=true for a practice server.');
-      }
+    const current = await mode.load(pool);
+    const marked = await mode.markEarlierPractice(pool);
+    if (marked) console.log(`[migrate] ${marked} incidents made before the mode switch existed marked as practice`);
+    if (process.argv.includes('--seed') && config.env === 'production' && current === 'live') {
+      console.log('[migrate] live mode: demo data not loaded');
+    } else if (process.argv.includes('--seed')) {
       if (config.env === 'production' && !process.env.SEED_PASSWORD) {
         throw new Error('Set SEED_PASSWORD before seeding a hosted training server; the default password is public.');
       }

@@ -264,3 +264,16 @@ ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_assigned
 ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS bay_reserved BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE incident_extra_ambulances ADD COLUMN IF NOT EXISTS hospital_note TEXT;
 CREATE INDEX IF NOT EXISTS extra_amb_hospital_idx ON incident_extra_ambulances (hospital_id) WHERE released_at IS NULL;
+
+-- Server-wide settings an administrator changes at run time. 'mode' is 'training' or 'live'; with no row, the
+-- TRAINING_MODE environment variable decides (the value a new server starts in).
+CREATE TABLE IF NOT EXISTS app_settings (
+  key         TEXT PRIMARY KEY,
+  value       TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by  UUID REFERENCES users(id) ON DELETE SET NULL
+);
+-- Incidents created while the server is in training mode are practice incidents: tagged on every screen, left out
+-- of the live figures, and cleared in one step before going live.
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS is_practice BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS incidents_practice_idx ON incidents (is_practice) WHERE is_practice;
