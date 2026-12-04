@@ -1,0 +1,63 @@
+# Builds the three Android apps pointed at a hosted RoadLink Core, for installing straight onto phones.
+# GitHub > Actions > "Android APKs" > Run workflow. Download them from the run's Artifacts when it finishes.
+# The APKs are signed with Flutter's debug key: fine for testing on your own phones, not for the Play Store.
+name: Android APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "RoadLink Core address the apps talk to"
+        required: true
+        default: "https://roadlink-zw-core.onrender.com"
+      dispatch_number:
+        description: "Number the ambulance app's call button dials"
+        required: true
+        default: "999"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: reporter
+            dir: roadlink_reporter
+          - project: police
+            dir: roadlink_field_apps/apps/roadlink_police
+          - project: ambulance
+            dir: roadlink_field_apps/apps/roadlink_ambulance
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build release APK
+        env:
+          API_URL: ${{ inputs.api_url }}
+          DISPATCH_NUMBER: ${{ inputs.dispatch_number }}
+        run: >
+          flutter build apk --release
+          --dart-define=ROADLINK_API="$API_URL"
+          --dart-define=DISPATCH_NUMBER="$DISPATCH_NUMBER"
+      - name: Name the APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk "roadlink-${{ matrix.project }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roadlink-${{ matrix.project }}-apk
+          path: ${{ matrix.dir }}/roadlink-${{ matrix.project }}.apk
+          retention-days: 30
