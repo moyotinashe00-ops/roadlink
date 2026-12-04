@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2 # fewer builds hitting Maven Central at the same moment
       matrix:
         include:
           - project: reporter
@@ -45,15 +46,31 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Keep Gradle's downloads between runs: Maven Central answers "429 Too Many Requests" when three builds
+      # fetch the same build tools at once.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/android/settings.gradle.kts', '**/android/gradle/wrapper/gradle-wrapper.properties', '**/android/app/build.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
       - run: flutter pub get
       - name: Build release APK
         env:
           API_URL: ${{ inputs.api_url }}
           DISPATCH_NUMBER: ${{ inputs.dispatch_number }}
-        run: >
-          flutter build apk --release
-          --dart-define=ROADLINK_API="$API_URL"
-          --dart-define=DISPATCH_NUMBER="$DISPATCH_NUMBER"
+        # Up to three tries, a minute or two apart, so a rate-limited download gets another chance.
+        run: |
+          for attempt in 1 2 3; do
+            flutter build apk --release \
+              --dart-define=ROADLINK_API="$API_URL" \
+              --dart-define=DISPATCH_NUMBER="$DISPATCH_NUMBER" && exit 0
+            [ "$attempt" = 3 ] && break
+            echo "::warning::Build attempt $attempt failed; trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
+          exit 1
       - name: Name the APK
         run: cp build/app/outputs/flutter-apk/app-release.apk "roadlink-${{ matrix.project }}.apk"
       - uses: actions/upload-artifact@v4
